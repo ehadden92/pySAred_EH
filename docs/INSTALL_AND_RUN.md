@@ -24,7 +24,7 @@ Official releases page:
 
 For new SuperADAM Nomad data, use `v1.1.0`.
 
-For older pre-Nomad reductions, both `v1.1.0` and `v1.0.1` include multiple updates/fixes compared to the legacy code from the original pySAred author. Yet, we always recommend the use of the latest release.
+For older pre-Nomad reductions, both `v1.1.0` and `v1.0.1` include multiple updates/fixes compared to the legacy code from the original pySAred author. The latest release is recommended unless you specifically need to reproduce a reduction performed with an earlier release.
 
 ## 2. Available options
 
@@ -83,7 +83,7 @@ For `v1.1.0`, verify the downloaded ZIP file:
 
 `pySAred_EH_v1.1.0_Windows_x64.zip`
 
-The expected SHA256 checksum should be taken is:
+Expected SHA256:
 
 `4AFD609959D9DAA0699FE037C89440A61C9B9B2CF8A5FE330BCC6ACF40E5DE45`
 
@@ -173,9 +173,17 @@ Source-code files:
 
 The required Python packages are listed in:
 
-`requirements.txt, direct link: https://github.com/ehadden92/pySAred_EH/blob/main/requirements.txt)`
+`requirements.txt`
 
-The easiest recommended method is to use Anaconda or Miniconda.
+Direct link:
+
+`https://github.com/ehadden92/pySAred_EH/blob/main/requirements.txt`
+
+Recommended source-code methods:
+
+- Windows: Anaconda PowerShell Prompt is recommended for most users.
+- macOS: use the validated short Terminal procedure in Section 11.
+- Linux: conda is recommended for most users.
 
 ## 9. Running from source code on Windows using Anaconda PowerShell Prompt
 
@@ -381,15 +389,258 @@ For `v1.0.1`, run:
 python pySAred_EH_v1.0.1.py
 ```
 
-The pySAred graphical interface should open.
+The pySAred GUI should open.
 
-## 11. Running from source code on macOS or Linux
+## 11. Running from source code on macOS using the Terminal procedure
 
 No macOS application package is provided yet.
 
-macOS and Linux users should run pySAred_EH from the Python source code.
+This procedure is recommended for macOS users who do not normally use Terminal. It avoids repeatedly creating environments, avoids relying on temporary folders, and creates a reusable launcher.
 
-The easiest method is also to use conda.
+You only do the setup once. After that, you reuse the same PySAred_EH environment every time.
+
+### What you need
+
+- A macOS computer with internet access.
+- The PySAred_EH Python file, for example `pySAred_EH_v110.py`.
+- If provided, the `requirements.txt` file that comes with the same release.
+- Python 3.12 is recommended. Python 3.10 or newer is acceptable.
+
+Do not worry about where the downloaded files are located. The setup will ask you to select the Python file and will copy it into a safe permanent folder.
+
+After setup, PySAred_EH will live here:
+
+```text
+$HOME/PySAred_EH
+```
+
+The reusable Python environment will live here:
+
+```text
+$HOME/PySAred_EH/pysared_venv
+```
+
+### First-time setup
+
+#### Step 1 - Open Terminal
+
+Press `Command + Space`, type `Terminal`, then press `Return`.
+
+Alternatively, open:
+
+```text
+Applications -> Utilities -> Terminal
+```
+
+#### Step 2 - Copy-paste this whole block
+
+Copy the entire grey box below into Terminal, then press `Return`.
+
+Do not copy it line by line.
+
+```zsh
+set -e
+conda deactivate 2>/dev/null || true
+
+APP_DIR="$HOME/PySAred_EH"
+APP_SCRIPT="$APP_DIR/pySAred_EH.py"
+VENV_DIR="$APP_DIR/pysared_venv"
+PY_CMD=""
+
+for CANDIDATE in python3.12 python3.11 python3.10 python3; do
+  if command -v "$CANDIDATE" >/dev/null 2>&1; then
+    if "$CANDIDATE" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+      PY_CMD="$CANDIDATE"
+      break
+    fi
+  fi
+done
+
+if [ -z "$PY_CMD" ]; then
+  echo "Python 3.10 or newer was not found. Install Python 3.12, then run this setup again."
+  open "https://www.python.org/downloads/macos/"
+  exit 1
+fi
+
+SOURCE_FILE="$(osascript -e 'POSIX path of (choose file with prompt "Select the PySAred_EH Python file")')" || exit 1
+SOURCE_DIR="$(dirname "$SOURCE_FILE")"
+
+mkdir -p "$APP_DIR"
+cp "$SOURCE_FILE" "$APP_SCRIPT"
+
+if [ -f "$SOURCE_DIR/requirements.txt" ]; then
+  cp "$SOURCE_DIR/requirements.txt" "$APP_DIR/requirements.txt"
+else
+  cat > "$APP_DIR/requirements.txt" <<'REQUIREMENTS'
+PyQt5==5.15.11
+numpy
+h5py
+pyqtgraph
+scipy
+matplotlib
+REQUIREMENTS
+fi
+
+if [ -x "$VENV_DIR/bin/python" ]; then
+  if ! "$VENV_DIR/bin/python" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+    rm -rf "$VENV_DIR"
+  fi
+fi
+
+if [ ! -x "$VENV_DIR/bin/python" ]; then
+  rm -rf "$VENV_DIR"
+  "$PY_CMD" -m venv "$VENV_DIR"
+fi
+
+"$VENV_DIR/bin/python" -m pip install --upgrade pip setuptools wheel
+"$VENV_DIR/bin/python" -m pip install -r "$APP_DIR/requirements.txt"
+
+mkdir -p "$HOME/Desktop"
+cat > "$HOME/Desktop/run_PySAred_EH.command" <<'LAUNCHER'
+#!/bin/zsh
+"$HOME/PySAred_EH/pysared_venv/bin/python" "$HOME/PySAred_EH/pySAred_EH.py"
+LAUNCHER
+chmod +x "$HOME/Desktop/run_PySAred_EH.command"
+
+echo "Setup finished. PySAred_EH is starting."
+"$VENV_DIR/bin/python" "$APP_SCRIPT"
+```
+
+#### Step 3 - Select the Python file
+
+A file-selection window will open.
+
+Select the PySAred_EH Python file, for example:
+
+```text
+pySAred_EH_v110.py
+```
+
+Then wait. The first setup can take a few minutes because it installs the required packages.
+
+When setup finishes, PySAred_EH should open.
+
+### How to open PySAred_EH later on macOS
+
+After setup, do not create a new environment and do not reinstall packages.
+
+Use either method below.
+
+#### Easiest method
+
+Double-click this file on the Desktop:
+
+```text
+run_PySAred_EH.command
+```
+
+#### Terminal method
+
+Open Terminal and copy-paste this single command:
+
+```zsh
+"$HOME/PySAred_EH/pysared_venv/bin/python" "$HOME/PySAred_EH/pySAred_EH.py"
+```
+
+That command uses the already-created `pysared_venv` environment directly.
+
+### How to update PySAred_EH later on macOS
+
+Use this when you receive a new version of the code.
+
+If the release includes a new `requirements.txt` file, keep it in the same folder as the new Python file before running the update command below.
+
+Open Terminal and copy-paste this whole block:
+
+```zsh
+set -e
+conda deactivate 2>/dev/null || true
+
+APP_DIR="$HOME/PySAred_EH"
+APP_SCRIPT="$APP_DIR/pySAred_EH.py"
+VENV_DIR="$APP_DIR/pysared_venv"
+
+if [ ! -x "$VENV_DIR/bin/python" ]; then
+  echo "The PySAred_EH environment was not found. Please run the first-time setup again."
+  exit 1
+fi
+
+SOURCE_FILE="$(osascript -e 'POSIX path of (choose file with prompt "Select the new PySAred_EH Python file")')" || exit 1
+SOURCE_DIR="$(dirname "$SOURCE_FILE")"
+
+cp "$SOURCE_FILE" "$APP_SCRIPT"
+
+if [ -f "$SOURCE_DIR/requirements.txt" ]; then
+  cp "$SOURCE_DIR/requirements.txt" "$APP_DIR/requirements.txt"
+  "$VENV_DIR/bin/python" -m pip install --upgrade pip setuptools wheel
+  "$VENV_DIR/bin/python" -m pip install -r "$APP_DIR/requirements.txt"
+else
+  echo "No requirements.txt file was found next to the new code. The existing packages will be reused."
+fi
+
+echo "Update finished. PySAred_EH is starting."
+"$VENV_DIR/bin/python" "$APP_SCRIPT"
+```
+
+Select the new Python file when the file-selection window opens.
+
+The existing `pysared_venv` environment will be reused.
+
+If a new `requirements.txt` file was provided, the required packages will be installed or updated automatically.
+
+### If you are asked to install one extra package manually on macOS
+
+Only do this if the person supporting you gives you a specific package name.
+
+Replace `package_name` with the real package name:
+
+```zsh
+"$HOME/PySAred_EH/pysared_venv/bin/python" -m pip install package_name
+```
+
+For example, if you were told to install a package named `examplepackage`, the command would be:
+
+```zsh
+"$HOME/PySAred_EH/pysared_venv/bin/python" -m pip install examplepackage
+```
+
+Do not install random packages unless instructed.
+
+### Important macOS rules
+
+Do not move or rename this folder after setup:
+
+```text
+$HOME/PySAred_EH
+```
+
+Do not delete this environment folder:
+
+```text
+$HOME/PySAred_EH/pysared_venv
+```
+
+Do not create a new environment each time.
+
+Do not run old commands that point to Downloads, Desktop, or another temporary folder.
+
+### If Python is missing on macOS
+
+If Terminal opens the Python download page, install Python 3.12 from that page.
+
+After installing Python, close Terminal, open Terminal again, and repeat the first-time setup block.
+
+### If something fails on macOS
+
+Do not try random alternative commands.
+
+Send the person supporting you a screenshot of the Terminal error message.
+
+## 12. Running from source code on Linux using conda
+
+Linux users should run pySAred_EH from the Python source code.
+
+The easiest recommended method on Linux is to use conda.
 
 ### Step 1 - Open Terminal
 
@@ -402,6 +653,10 @@ Go to the GitHub Releases page:
 `https://github.com/ehadden92/pySAred_EH/releases`
 
 Download the source code for the version you want to use.
+
+For `v1.1.0`, use the `v1.1.0` release.
+
+For `v1.0.1`, use the `v1.0.1` release.
 
 Unzip the downloaded source code.
 
@@ -419,6 +674,14 @@ Check the folder contents:
 
 ```bash
 ls
+```
+
+For `v1.1.0`, you should see files such as:
+
+```text
+pySAred_EH_v110.py
+requirements.txt
+README.md
 ```
 
 ### Step 4 - Create a clean conda environment
@@ -469,7 +732,7 @@ python pySAred_EH_v1.0.1.py
 
 The pySAred graphical interface should open. It may take from a few seconds up to a couple of minutes depending on the device, especially on the first launch.
 
-## 12. Common issues
+## 13. Common issues
 
 ### `conda` is not recognized
 
@@ -481,19 +744,25 @@ On Windows, use:
 
 instead of normal PowerShell.
 
+On Linux, make sure conda is installed and initialized for your shell.
+
+On macOS, the validated procedure in Section 11 does not require conda. The line `conda deactivate 2>/dev/null || true` is only there to safely leave an active conda environment if one happens to be active.
+
 ### `python` is not recognized
 
 Python is not installed, or it is not available in the current terminal.
 
-The simplest solution is to install Anaconda or Miniconda and then use:
+On Windows, the simplest solution is to install Anaconda or Miniconda and then use:
 
 `Anaconda PowerShell Prompt`
 
+On macOS, run the Section 11 setup. If Python 3.10 or newer is missing, the setup opens the official Python download page.
+
 ### The graphical interface does not open
 
-Make sure the environment is activated.
+Make sure the environment is activated or that you are using the launcher created by the setup procedure.
 
-For conda users, run:
+For Windows or Linux conda users, run:
 
 ```powershell
 conda activate pysared_env
@@ -511,11 +780,17 @@ or:
 python pySAred_EH_v1.0.1.py
 ```
 
+For macOS users who followed Section 11, open Terminal and run:
+
+```zsh
+"$HOME/PySAred_EH/pysared_venv/bin/python" "$HOME/PySAred_EH/pySAred_EH.py"
+```
+
 ### A package is missing
 
 If an error says that a module is missing, reinstall the required packages.
 
-For conda users, run:
+For Windows or Linux conda users, run:
 
 ```powershell
 conda install -c conda-forge pyqt=5 numpy scipy h5py matplotlib pyqtgraph -y
@@ -526,6 +801,8 @@ For pip users, run:
 ```powershell
 python -m pip install -r requirements.txt
 ```
+
+For macOS users who followed Section 11, keep `requirements.txt` next to the PySAred_EH Python file and run the macOS update block in Section 11. This updates the reusable `$HOME/PySAred_EH/pysared_venv` environment.
 
 ### PowerShell blocks activation of the virtual environment
 
@@ -559,7 +836,7 @@ Users should:
 2. verify the SHA256 checksum,
 3. if they trust the source, choose `More info` -> `Run anyway` or equivalent wording.
 
-## 13. Summary
+## 14. Summary
 
 Recommended for most current Windows users:
 
@@ -575,7 +852,14 @@ Recommended for users reproducing pre-Nomad reductions:
 2. Verify the SHA256 hash.
 3. Run the executable.
 
-Recommended for macOS/Linux users, or users who prefer source code:
+Recommended for macOS users:
+
+1. Download the repository source code for the desired release.
+2. Keep the PySAred_EH Python file and `requirements.txt`, if provided, in the same folder.
+3. Run the validated first-time setup block in Section 11.
+4. Later, open PySAred_EH by double-clicking `run_PySAred_EH.command` on the Desktop.
+
+Recommended for Linux users, or users who prefer conda source-code installation:
 
 1. Download the repository source code for the desired release.
 2. Create a clean conda environment.
