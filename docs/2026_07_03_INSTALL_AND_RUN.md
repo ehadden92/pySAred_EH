@@ -389,13 +389,13 @@ For `v1.0.1`, run:
 python pySAred_EH_v1.0.1.py
 ```
 
-The pySAred graphical interface should open.
+The pySAred GUI should open.
 
-## 11. Running from source code on macOS using the validated short Terminal procedure
+## 11. Running from source code on macOS using the Terminal procedure
 
 No macOS application package is provided yet.
 
-This procedure is recommended for macOS users who do not normally use Terminal. It avoids repeatedly creating environments, avoids relying on temporary folders such as Downloads or Desktop, and creates a reusable launcher.
+This procedure is recommended for macOS users who do not normally use Terminal. It avoids repeatedly creating environments, avoids relying on temporary folders, and creates a reusable launcher.
 
 You only do the setup once. After that, you reuse the same PySAred_EH environment every time.
 
