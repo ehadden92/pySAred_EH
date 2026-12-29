@@ -1,0 +1,344 @@
+pySAred EH 1.6.0 reproducible aggregation summary
+Engine: EH-raw-aggregate-2
+Original raw files are unchanged. Reproduction requires every source file below.
+Common sample-state declaration: Same synthetic stationary sample and apparatus.
+Grouping coordinate: recorded sample theta, degrees. Occupied bins form the union of the inputs.
+Epsilon (degrees): 1e-08
+Optional bin width (degrees): None
+Bin origin (degrees): 0. Left boundaries included, right boundaries excluded.
+Each acquired source/channel/raw-frame occurs once. Export filters and curvature support are applied afterwards.
+Resolution: equivalent instrumental sigma plus actual grouping spread. Full mixture components are saved in the covariance companion.
+Each source is corrected on its own regular native grid before valid-point pooling. Reference step, native overrides, exclusions and support are retained.
+Monitor weight derivatives and shared independent reference covariance are retained.
+
+Reference signed theta step (deg): 0.01
+Native file overrides (by original SHA256): {}
+Incomplete targets contribute neither signal nor exposure. Their original inputs can still support another valid corrected target.
+
+Source: example_A.h5
+SHA256: 575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5
+Source: example_B.h5
+SHA256: 21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df
+
+Channel: uu
+Output: native_curvature_example_uu_EH160_combined.dat
+Input observations: 18
+Output bins: 15
+Exported bins: 11
+Settings: {"background": false, "background_skip": 0.0, "coordinate": "Qz", "curvature": 0.3, "db_attenuator": 1.0, "detector_2theta_offset_deg": 0.0, "detector_active_width_mm": 300.0, "detector_distance": 2500.0, "direct_beam": false, "footprint": false, "include_partial": false, "keep_negative": true, "l1": 2300.0, "l2": 290.0, "left": 0, "mode": "Single File Mode", "monitor_channel": "Monitor1", "normalization": "monitor", "offset": 0.0, "relative_wavelength_fwhm": 0.004, "remove_zero": false, "resolution_column": true, "right": 0, "rounded_sared": false, "s1_override": null, "s2_override": null, "sample_length": 50.0, "scale": 1.0, "shape": "Segment / Rectangle / Square", "skip_first": true, "version": "1.6.0", "wavelength": 5.183, "width_convention": "sigma"}
+Usable corrected targets: 12
+Excluded corrected target indices: 0-1, 4, 9-10, 17
+Bins with no usable target: 0-1, 7, 14
+Applied native correction example_A.h5: {"angular_shear_deg_per_column": 0.003093362496096232, "native_curvature": 0.3000000000000001, "native_theta_step_deg": 0.009999999999999995, "origin": "shared value converted from reference step"}
+Applied native correction example_B.h5: {"angular_shear_deg_per_column": 0.003093362496096232, "native_curvature": 0.1534521948918495, "native_theta_step_deg": 0.01999999999999999, "origin": "shared value converted from reference step"}
+=== BEGIN PYSA RED RECIPE JSON ===
+{
+  "schema": "pysared.aggregate-summary",
+  "schema_version": 2,
+  "engine": "EH-raw-aggregate-2",
+  "application_version": "1.6.0",
+  "application_sha256": "a611d381360ebb437afb7420322c946afc8bf759bede045e3bd7a0f077515f08",
+  "environment": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "matplotlib": "3.10.8",
+    "pyqtgraph": "0.14.0",
+    "qt": "5.15.14",
+    "pyqt": "5.15.11",
+    "platform": "Linux"
+  },
+  "created": "2026-12-10T23:14:37+01:00",
+  "aggregation": {
+    "epsilon_theta_deg": 1e-08,
+    "bin_width_theta_deg": null,
+    "bin_origin_theta_deg": 0.0,
+    "binning_coordinate": "recorded sample theta in degrees",
+    "mode": "NR",
+    "attestation": "Same synthetic stationary sample and apparatus.",
+    "selected_sources": [
+      {
+        "name": "example_A.h5",
+        "path": "example_A.h5",
+        "sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+        "family": "legacy HDF5",
+        "instrument": "superadam",
+        "nomad": null,
+        "unpack_config": null,
+        "recorded_configuration": {}
+      },
+      {
+        "name": "example_B.h5",
+        "path": "example_B.h5",
+        "sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+        "family": "legacy HDF5",
+        "instrument": "superadam",
+        "nomad": null,
+        "unpack_config": null,
+        "recorded_configuration": {}
+      }
+    ],
+    "validation": [
+      {
+        "path": "example_A.h5",
+        "status": "compatible",
+        "reasons": [],
+        "notes": [
+          "Attenuator state not recorded: confirm common transmission configuration."
+        ]
+      },
+      {
+        "path": "example_B.h5",
+        "status": "compatible",
+        "reasons": [],
+        "notes": [
+          "Attenuator state not recorded: confirm common transmission configuration."
+        ]
+      }
+    ],
+    "selection_report": [
+      {
+        "path": "example_A.h5",
+        "selected": true,
+        "status": "Not checked",
+        "reason": ""
+      },
+      {
+        "path": "example_B.h5",
+        "selected": true,
+        "status": "Not checked",
+        "reason": ""
+      }
+    ],
+    "curvature_eligible": false,
+    "curvature_mode": "individual",
+    "curvature_reference_step_deg": 0.01,
+    "curvature_reference_source": null,
+    "curvature_overrides": {},
+    "invalid_policy": "Only fully supported, calculable and physical corrected source targets contribute. All original inputs remain available to interpolation and its covariance."
+  },
+  "channels": [
+    {
+      "pol": "uu",
+      "settings": {
+        "version": "1.6.0",
+        "wavelength": 5.183,
+        "relative_wavelength_fwhm": 0.004,
+        "l1": 2300.0,
+        "l2": 290.0,
+        "detector_distance": 2500.0,
+        "offset": 0.0,
+        "curvature": 0.3,
+        "footprint": false,
+        "sample_length": 50.0,
+        "shape": "Segment / Rectangle / Square",
+        "normalization": "monitor",
+        "background": false,
+        "background_skip": 0.0,
+        "scale": 1.0,
+        "direct_beam": false,
+        "db_attenuator": 1.0,
+        "coordinate": "Qz",
+        "width_convention": "sigma",
+        "resolution_column": true,
+        "rounded_sared": false,
+        "left": 0,
+        "right": 0,
+        "skip_first": true,
+        "keep_negative": true,
+        "include_partial": false,
+        "remove_zero": false,
+        "mode": "Single File Mode",
+        "detector_active_width_mm": 300.0,
+        "detector_2theta_offset_deg": 0.0,
+        "s1_override": null,
+        "s2_override": null,
+        "monitor_channel": "Monitor1"
+      },
+      "roi": [
+        8,
+        24,
+        28,
+        36
+      ],
+      "background_roi": null,
+      "background_detector_roi": null,
+      "direct_beam_references": {},
+      "nomad": null,
+      "expected": {
+        "precision_significant_digits": 10,
+        "data": "5752eb2ea6b7fe724ac52943f93b9e2377a0e88f49ad306fc72ca37c7baa2485",
+        "covariance": "555435136a0bc9297a62dfb59ee182b11289501741b63f9351366d5edf50287d",
+        "channel_rows": "e87d4da36e45cbe4874d40bcf24d782d69d1c9d6f6144b7b206bc2e8b85452de",
+        "raw_frames": "e87d4da36e45cbe4874d40bcf24d782d69d1c9d6f6144b7b206bc2e8b85452de"
+      },
+      "membership_sha256": "667b9b6b996d05a9235d03be61d78f8eb9cf55dee6c15890c93e72ea55367a0d",
+      "kernel_sha256": "c83270f195891808300a0dc3154fd60b808b3911f8b0472d51cb7175584bcf95",
+      "validity_sha256": "e8f3fea4f726db108e98d09ab7cafe93d2d661cf26f6e4439cc14fbfbf287be0",
+      "curvature_plan_sha256": "580f2975659e30c37495b0cc13e01b6f8b39f18faa2302f3fd49b5baaf5d695a",
+      "individual_support": {
+        "active_members": [
+          [],
+          [],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            5
+          ],
+          [
+            6
+          ],
+          [
+            7,
+            8
+          ],
+          [],
+          [
+            11
+          ],
+          [
+            12
+          ],
+          [
+            13
+          ],
+          [
+            14
+          ],
+          [
+            15
+          ],
+          [
+            16
+          ],
+          []
+        ],
+        "excluded_observations": [
+          0,
+          1,
+          4,
+          9,
+          10,
+          17
+        ],
+        "exclusion_reasons": [
+          [
+            "incomplete_required_roi"
+          ],
+          [
+            "incomplete_required_roi"
+          ],
+          [],
+          [],
+          [
+            "incomplete_required_roi"
+          ],
+          [],
+          [],
+          [],
+          [],
+          [
+            "incomplete_required_roi"
+          ],
+          [
+            "incomplete_required_roi"
+          ],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [
+            "incomplete_required_roi"
+          ]
+        ],
+        "empty_after_correction": [
+          0,
+          1,
+          7,
+          14
+        ]
+      },
+      "individual_curvature_plan": {
+        "shared_curvature": 0.3,
+        "reference_theta_step_deg": 0.01,
+        "sources": {
+          "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5": {
+            "uu": {
+              "native_theta_step_deg": 0.009999999999999995,
+              "native_curvature": 0.3000000000000001,
+              "angular_shear_deg_per_column": 0.003093362496096232,
+              "origin": "shared value converted from reference step"
+            }
+          },
+          "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df": {
+            "uu": {
+              "native_theta_step_deg": 0.01999999999999999,
+              "native_curvature": 0.1534521948918495,
+              "angular_shear_deg_per_column": 0.003093362496096232,
+              "origin": "shared value converted from reference step"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "name": "native_curvature_example",
+  "joint_statistics_file": null,
+  "joint_statistical_fingerprint": {
+    "channels": [
+      "uu"
+    ],
+    "offsets": [
+      0,
+      11
+    ],
+    "factor_ids": [],
+    "factors": "6aadff9f63b0e525e7b3aee32e6a6760b8e42f1ec4eaf5aa2f78bb46ef026553",
+    "rows": [
+      [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    ]
+  },
+  "display": {
+    "renderer": "Existing view",
+    "axes": "Pixel vs. Point",
+    "scale": "Log",
+    "colormap": "viridis",
+    "vmin": "",
+    "vmax": "",
+    "max_angular_bin": "",
+    "detector_column_bin": 5,
+    "pixel_angle_sign": -1,
+    "flip": false,
+    "show_rois": true,
+    "background_detector_roi": [
+      8,
+      24,
+      12,
+      20
+    ],
+    "background_follow_signal_height": true,
+    "reflectivity_renderer": "Existing preview",
+    "polarization": "uu"
+  },
+  "recipe_sha256": "d8182fdde01664e4ba7417f7fc1502eefea9aa384f323263cb8977624a3a3020"
+}
+=== END PYSA RED RECIPE JSON ===

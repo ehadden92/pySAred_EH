@@ -1,0 +1,503 @@
+{
+  "version": "1.6.0",
+  "source_file": "combined_preview.h5",
+  "source_sha256": "82db676c23417d888c6f6b5f04950f3e475f0e3b30d5cb55c78dc08a84565646",
+  "application_sha256": "a611d381360ebb437afb7420322c946afc8bf759bede045e3bd7a0f077515f08",
+  "pol": "uu",
+  "settings": {
+    "version": "1.6.0",
+    "wavelength": 5.183,
+    "relative_wavelength_fwhm": 0.004,
+    "l1": 2300.0,
+    "l2": 290.0,
+    "detector_distance": 2500.0,
+    "offset": 0.0,
+    "curvature": 0.0,
+    "footprint": true,
+    "sample_length": 50.0,
+    "shape": "Disk / Ellipse",
+    "normalization": "monitor",
+    "background": false,
+    "background_skip": 0.0,
+    "scale": 1.0,
+    "direct_beam": false,
+    "db_attenuator": 1.0,
+    "coordinate": "Qz",
+    "width_convention": "sigma",
+    "resolution_column": true,
+    "rounded_sared": false,
+    "left": 0,
+    "right": 0,
+    "skip_first": true,
+    "keep_negative": true,
+    "include_partial": false,
+    "remove_zero": false,
+    "mode": "Single File Mode",
+    "detector_active_width_mm": 300.0,
+    "detector_2theta_offset_deg": 0.0,
+    "s1_override": null,
+    "s2_override": null,
+    "monitor_channel": "Monitor1"
+  },
+  "roi": [
+    8,
+    24,
+    28,
+    36
+  ],
+  "background_roi": null,
+  "background_detector_roi": null,
+  "background_area_scale": 0,
+  "reference_detector_column": 31.5,
+  "exported_original_indices": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "partial_original_indices": [],
+  "required_unsupported_original_indices": [],
+  "exported_raw_frame_indices": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "reduction_engine": "EH-aggregate-1",
+  "aggregation": {
+    "descriptor": {
+      "epsilon_theta_deg": 1e-08,
+      "bin_width_theta_deg": 0.2,
+      "bin_origin_theta_deg": 0.0,
+      "binning_coordinate": "recorded sample theta in degrees",
+      "mode": "NR",
+      "attestation": "Same synthetic sample/state and apparatus configuration.",
+      "selected_sources": [
+        {
+          "name": "synthetic_A.h5",
+          "path": "synthetic_A.h5",
+          "sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "family": "legacy HDF5",
+          "instrument": "superadam",
+          "nomad": null,
+          "unpack_config": null,
+          "recorded_configuration": {}
+        },
+        {
+          "name": "synthetic_B.h5",
+          "path": "synthetic_B.h5",
+          "sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "family": "legacy HDF5",
+          "instrument": "superadam",
+          "nomad": null,
+          "unpack_config": null,
+          "recorded_configuration": {}
+        }
+      ],
+      "validation": [
+        {
+          "path": "synthetic_A.h5",
+          "status": "compatible",
+          "reasons": [],
+          "notes": [
+            "Attenuator state not recorded: confirm common transmission configuration."
+          ]
+        },
+        {
+          "path": "synthetic_B.h5",
+          "status": "compatible",
+          "reasons": [],
+          "notes": [
+            "Attenuator state not recorded: confirm common transmission configuration."
+          ]
+        }
+      ],
+      "selection_report": [
+        {
+          "path": "synthetic_A.h5",
+          "selected": true,
+          "status": "Not checked",
+          "reason": ""
+        },
+        {
+          "path": "synthetic_B.h5",
+          "selected": true,
+          "status": "Not checked",
+          "reason": ""
+        }
+      ],
+      "curvature_eligible": true
+    },
+    "membership": {
+      "observations": [
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 0,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 0,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 1,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 1,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 2,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 2,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 3,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 3,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 4,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 4,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 5,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 5,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 6,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 6,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 7,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 7,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+          "raw_frame": 8,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+          "raw_frame": 8,
+          "channel": "uu"
+        }
+      ],
+      "bins": [
+        [
+          0,
+          1
+        ],
+        [
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8,
+          9
+        ],
+        [
+          10,
+          11,
+          12,
+          13
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          16,
+          17
+        ]
+      ]
+    },
+    "membership_sha256": "1823df7929d04195e4f1f5c928d80082a2e7c51bd27f60d394569e58b2562bff",
+    "resolution_kernel": [
+      {
+        "q": [
+          0.004231611632188312,
+          0.004231611632188312
+        ],
+        "sigma_q": [
+          0.0004924958459783936,
+          0.0004924958459783936
+        ],
+        "theta": [
+          0.1,
+          0.1
+        ],
+        "sigma_theta": [
+          0.011638505346492828,
+          0.011638505346492828
+        ],
+        "weight": [
+          0.6666666666666667,
+          0.33333333333333337
+        ]
+      },
+      {
+        "q": [
+          0.008992158668563345,
+          0.008992158668563345,
+          0.013752671037352338,
+          0.013752671037352338
+        ],
+        "sigma_q": [
+          0.0004926775857487497,
+          0.0004926775857487497,
+          0.0004929900183993854,
+          0.0004929900183993854
+        ],
+        "theta": [
+          0.21250000000000002,
+          0.21250000000000002,
+          0.325,
+          0.325
+        ],
+        "sigma_theta": [
+          0.011642862505915001,
+          0.011642862505915001,
+          0.011650353153693711,
+          0.011650353153693711
+        ],
+        "weight": [
+          0.24983347888780846,
+          0.12491673944390423,
+          0.41683318777885814,
+          0.20841659388942907
+        ]
+      },
+      {
+        "q": [
+          0.018513130385290164,
+          0.018513130385290164,
+          0.023273518359316108,
+          0.023273518359316108
+        ],
+        "sigma_q": [
+          0.0004934328908611177,
+          0.0004934328908611177,
+          0.0004940058455005387,
+          0.0004940058455005387
+        ],
+        "theta": [
+          0.4375,
+          0.4375,
+          0.55,
+          0.55
+        ],
+        "sigma_theta": [
+          0.011660971482017137,
+          0.011660971482017137,
+          0.011674709283852563,
+          0.011674709283852563
+        ],
+        "weight": [
+          0.28322531966383346,
+          0.14161265983191673,
+          0.3834413470028331,
+          0.19172067350141656
+        ]
+      },
+      {
+        "q": [
+          0.028033816606644613,
+          0.028033816606644613,
+          0.03279400677483606,
+          0.03279400677483606
+        ],
+        "sigma_q": [
+          0.0004947084215294615,
+          0.0004947084215294615,
+          0.0004955400568083799,
+          0.0004955400568083799
+        ],
+        "theta": [
+          0.6625,
+          0.6625,
+          0.775,
+          0.775
+        ],
+        "sigma_theta": [
+          0.011691555985780597,
+          0.011691555985780597,
+          0.011711498690006875,
+          0.011711498690006875
+        ],
+        "weight": [
+          0.2965878095337235,
+          0.14829390476686174,
+          0.3700788571329432,
+          0.1850394285664716
+        ]
+      },
+      {
+        "q": [
+          0.0375540705118675,
+          0.0375540705118675
+        ],
+        "sigma_q": [
+          0.0004965000900275466,
+          0.0004965000900275466
+        ],
+        "theta": [
+          0.8875,
+          0.8875
+        ],
+        "sigma_theta": [
+          0.011734522225168218,
+          0.011734522225168218
+        ],
+        "weight": [
+          0.6666666666666666,
+          0.3333333333333333
+        ]
+      },
+      {
+        "q": [
+          0.04231398946620343,
+          0.04231398946620343
+        ],
+        "sigma_q": [
+          0.0004975877632460883,
+          0.0004975877632460883
+        ],
+        "theta": [
+          1.0,
+          1.0
+        ],
+        "sigma_theta": [
+          0.011760609205475843,
+          0.011760609205475843
+        ],
+        "weight": [
+          0.6666666666666666,
+          0.3333333333333333
+        ]
+      }
+    ],
+    "kernel_sha256": "d04e63c15a74c4171c410c3ba03b998d0059d6608d2a1db4214b01e17548f463",
+    "theta_span_deg": [
+      0.0,
+      0.11249999999999999,
+      0.11250000000000004,
+      0.11250000000000004,
+      0.0,
+      0.0
+    ],
+    "q_span": [
+      0.0,
+      0.004760512368788992,
+      0.004760387974025945,
+      0.004760190168191444,
+      0.0,
+      0.0
+    ],
+    "observations_per_bin": [
+      2,
+      4,
+      4,
+      4,
+      2,
+      2
+    ],
+    "near_coincident": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "normalization": "Original net-count sum / sum(exposure * per-observation correction)",
+    "position_weight": "selected exposure times correction response",
+    "coordinate_policy": "Q and theta centroids and equivalent widths are calculated in their own coordinates. Finite-bin centroids need not satisfy Q=4pi*sin(mean theta)/lambda.",
+    "sigma_theta_deg": [
+      0.011638505346492828,
+      0.05568826466155853,
+      0.05682187798383861,
+      0.05711885903169251,
+      0.011734522225168218,
+      0.011760609205475843
+    ],
+    "curvature": "No curvature",
+    "resolution_scope": "Instrumental equivalent sigma plus actual grouping spread. Empirical shear is not a calibrated bending-resolution model."
+  },
+  "direct_beam_references": {},
+  "resolution_width": "sigma",
+  "resolution_coordinate": "Qz",
+  "resolution_model": "Equivalent RMS of native instrumental widths and actual exposure/response-weighted bin positions",
+  "covariance_model": "Original detector Poisson counts, selected monitor derivatives including bin weights, and shared independent reference covariance",
+  "footprint_model": "Per-native-observation capture response retained in pooling denominator",
+  "roi_origin": "common signal/background rectangles on every unchanged source",
+  "row_index_definition": "virtual output bin. Membership maps each source SHA256/channel/raw-frame exactly once",
+  "scan_grid_uniform": false,
+  "data_file": "pooled_v160.dat",
+  "data_sha256": "a398cee3cc7eb458c266f357c6d429a686a8566cb3e06fb55abef20b3316d089",
+  "covariance_file": "pooled_v160.dat.cov.npz",
+  "covariance_sha256": "1ba97f9451414ceef7e084a40818f3460338f37d5606813c5e297f13bb03cbb5",
+  "column_names": [
+    "Qz",
+    "signal",
+    "sigma_signal",
+    "sigma_same_coordinate"
+  ],
+  "column_units": [
+    "angstrom^-1",
+    "counts per monitor count",
+    "counts per monitor count",
+    "angstrom^-1"
+  ],
+  "covariance_unit": "(counts per monitor count)^2",
+  "instrument_units": {
+    "wavelength": "angstrom",
+    "distances_and_slits": "mm",
+    "incident_and_detector_angles": "degree",
+    "shear_parameter": "radian"
+  }
+}

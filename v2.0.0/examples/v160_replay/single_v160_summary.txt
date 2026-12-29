@@ -1,0 +1,133 @@
+pySAred EH 1.6.0 reproducible reduction summary
+Generated: 2026-12-23T14:37:22+01:00
+Input: synthetic_A.h5
+Input SHA256: ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7
+Reduction engine: EH-quantitative-2
+Import this TXT file or its .summary.json companion with Load reduction summary.
+The original raw file is required. Saved direct-beam pooled statistics are included when used.
+The numerical check covers exported values, the full selected covariance and original row identities.
+
+Component: uu
+Output: single_v160.dat
+Mode actually calculated: Single File Mode
+Signal ROI [top,bottom,left,right): [8, 24, 28, 36]
+Background ROI [left,right): None
+Background detector ROI [top,bottom,left,right): None
+Curvature actually applied (rad): -0.1
+Exposure: monitor / Monitor1
+Resolution width: sigma in Qz
+Exported channel rows: 1-7
+Exported raw frames: 1-7
+Full support is required unless Include provisional points is enabled.
+Settings: {"background": false, "background_skip": 0.0, "coordinate": "Qz", "curvature": -0.1, "db_attenuator": 1.0, "detector_2theta_offset_deg": 0.0, "detector_active_width_mm": 300.0, "detector_distance": 2500.0, "direct_beam": false, "footprint": true, "include_partial": false, "keep_negative": true, "l1": 2300.0, "l2": 290.0, "left": 0, "mode": "Single File Mode", "monitor_channel": "Monitor1", "normalization": "monitor", "offset": 0.0, "relative_wavelength_fwhm": 0.004, "remove_zero": false, "resolution_column": true, "right": 0, "rounded_sared": false, "s1_override": null, "s2_override": null, "sample_length": 50.0, "scale": 1.0, "shape": "Disk / Ellipse", "skip_first": true, "version": "1.6.0", "wavelength": 5.183, "width_convention": "sigma"}
+=== BEGIN PYSA RED RECIPE JSON ===
+{
+  "schema": "pysared.reduction-summary",
+  "schema_version": 1,
+  "engine": "EH-quantitative-2",
+  "application_version": "1.6.0",
+  "application_sha256": "a611d381360ebb437afb7420322c946afc8bf759bede045e3bd7a0f077515f08",
+  "created": "2026-12-23T14:37:22+01:00",
+  "source": {
+    "name": "synthetic_A.h5",
+    "sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7"
+  },
+  "channels": [
+    {
+      "pol": "uu",
+      "settings": {
+        "version": "1.6.0",
+        "wavelength": 5.183,
+        "relative_wavelength_fwhm": 0.004,
+        "l1": 2300.0,
+        "l2": 290.0,
+        "detector_distance": 2500.0,
+        "offset": 0.0,
+        "curvature": -0.1,
+        "footprint": true,
+        "sample_length": 50.0,
+        "shape": "Disk / Ellipse",
+        "normalization": "monitor",
+        "background": false,
+        "background_skip": 0.0,
+        "scale": 1.0,
+        "direct_beam": false,
+        "db_attenuator": 1.0,
+        "coordinate": "Qz",
+        "width_convention": "sigma",
+        "resolution_column": true,
+        "rounded_sared": false,
+        "left": 0,
+        "right": 0,
+        "skip_first": true,
+        "keep_negative": true,
+        "include_partial": false,
+        "remove_zero": false,
+        "mode": "Single File Mode",
+        "detector_active_width_mm": 300.0,
+        "detector_2theta_offset_deg": 0.0,
+        "s1_override": null,
+        "s2_override": null,
+        "monitor_channel": "Monitor1"
+      },
+      "roi": [
+        8,
+        24,
+        28,
+        36
+      ],
+      "background_roi": null,
+      "background_detector_roi": null,
+      "nomad": null,
+      "direct_beam_references": {},
+      "expected": {
+        "precision_significant_digits": 10,
+        "data": "9b665ea64d1b4534d5a8824b5b037879c3504cfacd41f624c731e2c1dfae9300",
+        "covariance": "42d23413560e17d332d3e028dc05dafb6d7c8fa5b912228db4a573b7c3c64859",
+        "channel_rows": "612bf609f447d2a216eb6e9ab571a7e18bd8ea67812e95ec19121c8de9163884",
+        "raw_frames": "612bf609f447d2a216eb6e9ab571a7e18bd8ea67812e95ec19121c8de9163884"
+      }
+    }
+  ],
+  "environment": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "matplotlib": "3.10.8",
+    "pyqtgraph": "0.14.0",
+    "qt": "5.15.14",
+    "pyqt": "5.15.11",
+    "platform": "Linux"
+  },
+  "reference_policy": "Pooled original counts/exposures and derived reference variance are sufficient to reproduce reference normalization without reopening reference files.",
+  "row_policy": "Channel rows are indexed after exclusion of unrecorded placeholders; raw-frame identities and numerical results are verified.",
+  "display": {
+    "reflectivity_renderer": "Existing preview",
+    "pixel_angle_sign": -1,
+    "background_detector_roi": [
+      8,
+      24,
+      12,
+      20
+    ],
+    "renderer": "Existing view",
+    "axes": "Pixel vs. Point",
+    "scale": "Log",
+    "colormap": "viridis",
+    "vmin": "",
+    "vmax": "",
+    "max_angular_bin": "",
+    "detector_column_bin": 5,
+    "polarization": "uu",
+    "background_roi": [
+      "12",
+      "20"
+    ],
+    "flip": false,
+    "background_follow_signal_height": true,
+    "show_rois": true
+  },
+  "recipe_sha256": "2cb01e817e01bec3b208fc6758c12cea0525ccaa7b83ad17e5260ab8a3c194fe"
+}
+=== END PYSA RED RECIPE JSON ===

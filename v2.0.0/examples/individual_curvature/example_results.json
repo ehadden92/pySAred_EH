@@ -1,0 +1,72 @@
+{
+  "input_targets": 18,
+  "union_bins": 15,
+  "usable_targets": 12,
+  "excluded_targets": 6,
+  "exported_bins": 11,
+  "empty_bins": 4,
+  "reference_step_deg": 0.01,
+  "shared_curvature": 0.3,
+  "mean_reduced_signal": 1.28,
+  "source_plan": {
+    "shared_curvature": 0.3,
+    "reference_theta_step_deg": 0.01,
+    "sources": {
+      "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5": {
+        "uu": {
+          "native_theta_step_deg": 0.009999999999999995,
+          "native_curvature": 0.3000000000000001,
+          "angular_shear_deg_per_column": 0.003093362496096232,
+          "origin": "shared value converted from reference step"
+        }
+      },
+      "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df": {
+        "uu": {
+          "native_theta_step_deg": 0.01999999999999999,
+          "native_curvature": 0.1534521948918495,
+          "angular_shear_deg_per_column": 0.003093362496096232,
+          "origin": "shared value converted from reference step"
+        }
+      }
+    }
+  },
+  "selected_theta": [
+    0.12000000000000001,
+    0.13,
+    0.14,
+    0.15000000000000002,
+    0.16,
+    0.18000000000000002,
+    0.2,
+    0.22000000000000003,
+    0.24000000000000002,
+    0.26,
+    0.28
+  ],
+  "selected_signal": [
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28,
+    1.28
+  ],
+  "selected_sigma": [
+    0.010879409526760687,
+    0.01044945513427698,
+    0.010066947408451134,
+    0.009723727480007662,
+    0.007506011479846513,
+    0.01180119471307675,
+    0.011337376913384262,
+    0.010924325413807895,
+    0.010553399537454272,
+    0.010217888231183378,
+    0.009912488792967382
+  ]
+}

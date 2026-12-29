@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Please cite the pySAred_EH version used and acknowledge the original pySAred software by Alexey Klechikov."
+type: software
+title: "pySAred_EH: Neutron reflectometry data reduction for SuperADAM and MiniADAM"
+version: "2.0.0"
+authors:
+  - family-names: Hadden
+    given-names: Elhoucine
+repository-code: "https://github.com/ehadden92/pySAred_EH"
+license: GPL-3.0-only
+references:
+  - type: software
+    title: pySAred
+    version: "1.5.3"
+    authors:
+      - family-names: Klechikov
+        given-names: Alexey
+    repository-code: "https://github.com/Alexey-Klechikov/pySAred"

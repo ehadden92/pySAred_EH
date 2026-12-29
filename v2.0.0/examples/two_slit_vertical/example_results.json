@@ -1,0 +1,21 @@
+{
+  "synthetic": true,
+  "quantity": "Footprint-corrected counts per monitor count; no independent direct-beam normalization.",
+  "input_normalized_rate": 0.4,
+  "weighted_mean": 0.3994228768417168,
+  "weighted_mean_standard_deviation": 0.0003242720778574162,
+  "exported_points": 61,
+  "shape": "10 mm square rotated by 45 degrees",
+  "sample_length_mm": 14.142135623730951,
+  "sample_transverse_size_mm": 14.142135623730951,
+  "beam_transverse_width_mm": 3.7313432835820897,
+  "s1_mm": 0.2,
+  "s2_mm": 0.2,
+  "l1_mm": 2300.0,
+  "l2_mm": 290.0,
+  "footprint_normalization": "conditional",
+  "vertical_slit1_mm": 10.0,
+  "vertical_slit2_mm": 2.0,
+  "beam_dimension_source": "Recorded synthetic apertures; equally populated allowed paths; trapezoidal vertical sample-plane profile",
+  "replay_verified": true
+}

@@ -1,0 +1,776 @@
+{
+  "version": "1.6.0",
+  "source_file": "combined_preview.h5",
+  "source_sha256": "887bd14c63935ac4c93b951560c14cd80a97b500787f64674f5fbb3dfd0bfb8b",
+  "application_sha256": "a611d381360ebb437afb7420322c946afc8bf759bede045e3bd7a0f077515f08",
+  "pol": "uu",
+  "settings": {
+    "version": "1.6.0",
+    "wavelength": 5.183,
+    "relative_wavelength_fwhm": 0.004,
+    "l1": 2300.0,
+    "l2": 290.0,
+    "detector_distance": 2500.0,
+    "offset": 0.0,
+    "curvature": 0.3,
+    "footprint": false,
+    "sample_length": 50.0,
+    "shape": "Segment / Rectangle / Square",
+    "normalization": "monitor",
+    "background": false,
+    "background_skip": 0.0,
+    "scale": 1.0,
+    "direct_beam": false,
+    "db_attenuator": 1.0,
+    "coordinate": "Qz",
+    "width_convention": "sigma",
+    "resolution_column": true,
+    "rounded_sared": false,
+    "left": 0,
+    "right": 0,
+    "skip_first": true,
+    "keep_negative": true,
+    "include_partial": false,
+    "remove_zero": false,
+    "mode": "Single File Mode",
+    "detector_active_width_mm": 300.0,
+    "detector_2theta_offset_deg": 0.0,
+    "s1_override": null,
+    "s2_override": null,
+    "monitor_channel": "Monitor1"
+  },
+  "roi": [
+    8,
+    24,
+    28,
+    36
+  ],
+  "background_roi": null,
+  "background_detector_roi": null,
+  "background_area_scale": 0.0,
+  "reference_detector_column": 31.5,
+  "exported_original_indices": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
+  "partial_original_indices": [],
+  "required_unsupported_original_indices": [
+    0,
+    1,
+    7,
+    14
+  ],
+  "exported_raw_frame_indices": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
+  "reduction_engine": "EH-raw-aggregate-2",
+  "aggregation": {
+    "descriptor": {
+      "epsilon_theta_deg": 1e-08,
+      "bin_width_theta_deg": null,
+      "bin_origin_theta_deg": 0.0,
+      "binning_coordinate": "recorded sample theta in degrees",
+      "mode": "NR",
+      "attestation": "Same synthetic stationary sample and apparatus.",
+      "selected_sources": [
+        {
+          "name": "example_A.h5",
+          "path": "example_A.h5",
+          "sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "family": "legacy HDF5",
+          "instrument": "superadam",
+          "nomad": null,
+          "unpack_config": null,
+          "recorded_configuration": {}
+        },
+        {
+          "name": "example_B.h5",
+          "path": "example_B.h5",
+          "sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "family": "legacy HDF5",
+          "instrument": "superadam",
+          "nomad": null,
+          "unpack_config": null,
+          "recorded_configuration": {}
+        }
+      ],
+      "validation": [
+        {
+          "path": "example_A.h5",
+          "status": "compatible",
+          "reasons": [],
+          "notes": [
+            "Attenuator state not recorded: confirm common transmission configuration."
+          ]
+        },
+        {
+          "path": "example_B.h5",
+          "status": "compatible",
+          "reasons": [],
+          "notes": [
+            "Attenuator state not recorded: confirm common transmission configuration."
+          ]
+        }
+      ],
+      "selection_report": [
+        {
+          "path": "example_A.h5",
+          "selected": true,
+          "status": "Not checked",
+          "reason": ""
+        },
+        {
+          "path": "example_B.h5",
+          "selected": true,
+          "status": "Not checked",
+          "reason": ""
+        }
+      ],
+      "curvature_eligible": false,
+      "curvature_mode": "individual",
+      "curvature_reference_step_deg": 0.01,
+      "curvature_reference_source": null,
+      "curvature_overrides": {},
+      "invalid_policy": "Only fully supported, calculable and physical corrected source targets contribute. All original inputs remain available to interpolation and its covariance."
+    },
+    "membership": {
+      "observations": [
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 0,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 1,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 2,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 3,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 0,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 4,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 5,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 1,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 6,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 7,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5",
+          "raw_frame": 8,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 2,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 3,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 4,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 5,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 6,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 7,
+          "channel": "uu"
+        },
+        {
+          "source_sha256": "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df",
+          "raw_frame": 8,
+          "channel": "uu"
+        }
+      ],
+      "bins": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          9
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          12
+        ],
+        [
+          13
+        ],
+        [
+          14
+        ],
+        [
+          15
+        ],
+        [
+          16
+        ],
+        [
+          17
+        ]
+      ]
+    },
+    "membership_sha256": "667b9b6b996d05a9235d03be61d78f8eb9cf55dee6c15890c93e72ea55367a0d",
+    "resolution_kernel": [
+      {
+        "q": [],
+        "sigma_q": [],
+        "theta": [],
+        "sigma_theta": [],
+        "weight": []
+      },
+      {
+        "q": [],
+        "sigma_q": [],
+        "theta": [],
+        "sigma_theta": [],
+        "weight": []
+      },
+      {
+        "q": [
+          0.005077932824285918
+        ],
+        "sigma_q": [
+          0.0004925185954627343
+        ],
+        "theta": [
+          0.12000000000000001
+        ],
+        "sigma_theta": [
+          0.011639050755092134
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.0055010931947558055
+        ],
+        "sigma_q": [
+          0.0004925315208289281
+        ],
+        "theta": [
+          0.13
+        ],
+        "sigma_theta": [
+          0.011639360635390025
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.005924253397652812
+        ],
+        "sigma_q": [
+          0.000492545479836072
+        ],
+        "theta": [
+          0.14
+        ],
+        "sigma_theta": [
+          0.011639695297198905
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.006347413420086739
+        ],
+        "sigma_q": [
+          0.0004925604723945861
+        ],
+        "theta": [
+          0.15000000000000002
+        ],
+        "sigma_theta": [
+          0.01164005473846286
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.006770573249167399,
+          0.006770573249167399
+        ],
+        "sigma_q": [
+          0.0004925764984082691,
+          0.0004925764984082691
+        ],
+        "theta": [
+          0.16,
+          0.16
+        ],
+        "sigma_theta": [
+          0.011640438956974013,
+          0.011640438956974013
+        ],
+        "weight": [
+          0.4074074074074074,
+          0.5925925925925926
+        ]
+      },
+      {
+        "q": [],
+        "sigma_q": [],
+        "theta": [],
+        "sigma_theta": [],
+        "weight": []
+      },
+      {
+        "q": [
+          0.007616892275708173
+        ],
+        "sigma_q": [
+          0.0004926116503832475
+        ],
+        "theta": [
+          0.18000000000000002
+        ],
+        "sigma_theta": [
+          0.011641281716147011
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.008463210374153726
+        ],
+        "sigma_q": [
+          0.0004926509348590882
+        ],
+        "theta": [
+          0.2
+        ],
+        "sigma_theta": [
+          0.011642223554018448
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.00930952744138277
+        ],
+        "sigma_q": [
+          0.0004926943508281448
+        ],
+        "theta": [
+          0.22000000000000003
+        ],
+        "sigma_theta": [
+          0.011643264447462505
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.010155843374274132
+        ],
+        "sigma_q": [
+          0.00049274189717717
+        ],
+        "theta": [
+          0.24000000000000002
+        ],
+        "sigma_theta": [
+          0.011644404370929963
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.011002158069706787
+        ],
+        "sigma_q": [
+          0.0004927935726874561
+        ],
+        "theta": [
+          0.26
+        ],
+        "sigma_theta": [
+          0.011645643296451446
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [
+          0.011848471424559852
+        ],
+        "sigma_q": [
+          0.000492849376034987
+        ],
+        "theta": [
+          0.28
+        ],
+        "sigma_theta": [
+          0.011646981193640995
+        ],
+        "weight": [
+          1.0
+        ]
+      },
+      {
+        "q": [],
+        "sigma_q": [],
+        "theta": [],
+        "sigma_theta": [],
+        "weight": []
+      }
+    ],
+    "kernel_sha256": "c83270f195891808300a0dc3154fd60b808b3911f8b0472d51cb7175584bcf95",
+    "validity": {
+      "active_members": [
+        [],
+        [],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7,
+          8
+        ],
+        [],
+        [
+          11
+        ],
+        [
+          12
+        ],
+        [
+          13
+        ],
+        [
+          14
+        ],
+        [
+          15
+        ],
+        [
+          16
+        ],
+        []
+      ],
+      "excluded_observations": [
+        0,
+        1,
+        4,
+        9,
+        10,
+        17
+      ],
+      "exclusion_reasons": [
+        [
+          "incomplete_required_roi"
+        ],
+        [
+          "incomplete_required_roi"
+        ],
+        [],
+        [],
+        [
+          "incomplete_required_roi"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [
+          "incomplete_required_roi"
+        ],
+        [
+          "incomplete_required_roi"
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          "incomplete_required_roi"
+        ]
+      ],
+      "empty_after_correction": [
+        0,
+        1,
+        7,
+        14
+      ]
+    },
+    "validity_sha256": "e8f3fea4f726db108e98d09ab7cafe93d2d661cf26f6e4439cc14fbfbf287be0",
+    "curvature_plan": {
+      "shared_curvature": 0.3,
+      "reference_theta_step_deg": 0.01,
+      "sources": {
+        "575e0b15ba10f9b047da0c49a9321e8f21398be287995bf4f5be264498bb90a5": {
+          "uu": {
+            "native_theta_step_deg": 0.009999999999999995,
+            "native_curvature": 0.3000000000000001,
+            "angular_shear_deg_per_column": 0.003093362496096232,
+            "origin": "shared value converted from reference step"
+          }
+        },
+        "21da723fb99dad2b86e1991e7f11defa0e5559d441576b1e41e90e8fe33643df": {
+          "uu": {
+            "native_theta_step_deg": 0.01999999999999999,
+            "native_curvature": 0.1534521948918495,
+            "angular_shear_deg_per_column": 0.003093362496096232,
+            "origin": "shared value converted from reference step"
+          }
+        }
+      }
+    },
+    "curvature_plan_sha256": "580f2975659e30c37495b0cc13e01b6f8b39f18faa2302f3fd49b5baaf5d695a",
+    "observations_per_bin": [
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "original_observations_per_bin": [
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      2,
+      1,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "theta_span_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "q_span": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "near_coincident": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ],
+    "normalization": "Sum(valid E_i * corrected native rate_i) / sum(valid E_i * response_i)",
+    "position_weight": "selected exposure times response",
+    "sigma_theta_deg": [
+      0.0,
+      0.0,
+      0.011639050755092134,
+      0.011639360635390025,
+      0.011639695297198905,
+      0.01164005473846286,
+      0.011640438956974013,
+      0.0,
+      0.011641281716147011,
+      0.011642223554018448,
+      0.011643264447462505,
+      0.011644404370929963,
+      0.011645643296451446,
+      0.011646981193640995,
+      0.0
+    ],
+    "curvature": "Each original scan corrected independently before grouping. Shared value converted using signed native angle steps; native overrides are explicit.",
+    "resolution_scope": "Instrumental equivalent sigma plus valid-target grouping spread. Empirical shear has no calibrated physical bending-resolution model.",
+    "coordinate_policy": "Q and theta centroids and widths use their own coordinates, and only usable corrected targets."
+  },
+  "direct_beam_references": {},
+  "resolution_width": "sigma",
+  "resolution_coordinate": "Qz",
+  "resolution_model": "Equivalent RMS of valid native instrumental widths and actual exposure/response-weighted positions",
+  "covariance_model": "Independent native detector interpolation covariance plus complete monitor-weight derivatives and shared independent reference covariance",
+  "footprint_model": "Per-valid-native-target capture response in pooling denominator",
+  "roi_origin": "Common unchanged source rectangles",
+  "row_index_definition": "virtual union bin; all observations and exclusions retained in membership",
+  "scan_grid_uniform": false,
+  "joint_statistics_file": null,
+  "data_file": "native_curvature_example_uu_EH160_combined.dat",
+  "data_sha256": "cdf969cf3f9fd2cf8703d2aab7c35a52f64f7cdfae34058f8369dc991b5e796f",
+  "covariance_file": "native_curvature_example_uu_EH160_combined.dat.cov.npz",
+  "covariance_sha256": "98f020e2189b617289dd2f4014225771237011f1f7165fd76df8fc51e6431d80",
+  "column_names": [
+    "Qz",
+    "signal",
+    "sigma_signal",
+    "sigma_same_coordinate"
+  ],
+  "column_units": [
+    "angstrom^-1",
+    "counts per monitor count",
+    "counts per monitor count",
+    "angstrom^-1"
+  ],
+  "covariance_unit": "(counts per monitor count)^2",
+  "instrument_units": {
+    "wavelength": "angstrom",
+    "distances_and_slits": "mm",
+    "incident_and_detector_angles": "degree",
+    "shear_parameter": "radian"
+  }
+}

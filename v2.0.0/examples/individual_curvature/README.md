@@ -1,0 +1,3 @@
+Synthetic validation example, not an experimental result.
+
+Open the included complete summary in pySAred EH v160. Both original H5 files are in the same folder and can be selected if requested. Shared curvature is 0.3 at a signed reference theta step of 0.01 degrees. B uses a 0.02-degree step and its native value is converted automatically. No native override is used. Each ideal native signal/monitor rate is 1.28. There are 18 original targets in 15 occupied union bins. Six incomplete targets are excluded, leaving 12 usable contributions in 11 exported bins. Four bins have no usable contribution. The covariance companion retains interpolation and monitor correlations.

@@ -1,0 +1,119 @@
+{
+  "schema": "pysared.reduction-summary",
+  "schema_version": 1,
+  "engine": "EH-uniform-beam-quantitative-1",
+  "application_version": "1.7.0",
+  "application_sha256": "eca9e2df4cbdf5c7b6390b8aa94420c3011a9f610163e3fc6395ec0415536b2e",
+  "created": "2026-12-23T14:45:29+01:00",
+  "source": {
+    "name": "synthetic_finite_beam.h5",
+    "sha256": "0f8a5a9e9c2dfe55c5dfb5c64ac1a00e690a43bde3d732d2d0df37d1727a821b"
+  },
+  "channels": [
+    {
+      "pol": "uu",
+      "settings": {
+        "version": "1.7.0",
+        "wavelength": 5.183,
+        "relative_wavelength_fwhm": 0.004,
+        "l1": 2300.0,
+        "l2": 290.0,
+        "detector_distance": 2500.0,
+        "offset": 0.0,
+        "curvature": 0.0,
+        "footprint": true,
+        "sample_length": 14.142135623730951,
+        "shape": "Square rotated by 45\u00b0 / Diamond",
+        "normalization": "monitor",
+        "background": false,
+        "background_skip": 0.0,
+        "scale": 1.0,
+        "direct_beam": false,
+        "db_attenuator": 1.0,
+        "coordinate": "Qz",
+        "width_convention": "sigma",
+        "resolution_column": true,
+        "rounded_sared": false,
+        "left": 0,
+        "right": 0,
+        "skip_first": false,
+        "keep_negative": true,
+        "include_partial": false,
+        "remove_zero": false,
+        "mode": "Single File Mode",
+        "detector_active_width_mm": 300.0,
+        "detector_2theta_offset_deg": 0.0,
+        "s1_override": null,
+        "s2_override": null,
+        "footprint_coverage": "finite_uniform",
+        "footprint_normalization": "conditional",
+        "beam_transverse_width_mm": 1.4142135623730951,
+        "sample_transverse_size_mm": 14.142135623730951,
+        "monitor_channel": "Monitor1"
+      },
+      "roi": [
+        8,
+        24,
+        28,
+        36
+      ],
+      "background_roi": null,
+      "background_detector_roi": null,
+      "nomad": null,
+      "direct_beam_references": {},
+      "expected": {
+        "precision_significant_digits": 10,
+        "data": "039b499c0c97ca37338459f77df0ebdb2be932596dc0788165e9360b97396603",
+        "covariance": "14e845335f51694fe216482223aab3851e1d74fedb6e49f370210dc1acc18029",
+        "channel_rows": "8b025c56dce4b67d351863a38a622cc624ee109a9b3ce100490a4683bb38294a",
+        "raw_frames": "8b025c56dce4b67d351863a38a622cc624ee109a9b3ce100490a4683bb38294a"
+      },
+      "footprint_assumptions": {
+        "coverage": "finite_uniform",
+        "normalization": "conditional",
+        "beam_transverse_width_mm": 1.4142135623730951,
+        "sample_transverse_size_mm": 14.142135623730951,
+        "illuminated_sample_fraction": 0.1,
+        "transverse_intercepted_fraction": 1.0,
+        "profile": "Centred uniform finite beam at the sample plane; full width, not FWHM of a nonuniform profile.",
+        "centring": "Longitudinal and transverse beam/sample centres coincide.",
+        "calibration_uncertainty_included": false
+      }
+    }
+  ],
+  "environment": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "matplotlib": "3.10.8",
+    "pyqtgraph": "0.14.0",
+    "qt": "5.15.14",
+    "pyqt": "5.15.11",
+    "platform": "Linux"
+  },
+  "reference_policy": "Pooled original counts/exposures and derived reference variance are sufficient to reproduce reference normalization without reopening reference files.",
+  "row_policy": "Channel rows are indexed after exclusion of unrecorded placeholders; raw-frame identities and numerical results are verified.",
+  "display": {
+    "reflectivity_renderer": "Existing preview",
+    "pixel_angle_sign": -1,
+    "background_detector_roi": null,
+    "renderer": "Existing view",
+    "axes": "Pixel vs. Point",
+    "scale": "Log",
+    "colormap": "viridis",
+    "vmin": "",
+    "vmax": "",
+    "max_angular_bin": "",
+    "detector_column_bin": 5,
+    "polarization": "",
+    "background_roi": [
+      "",
+      ""
+    ],
+    "flip": false,
+    "background_follow_signal_height": true,
+    "show_rois": true
+  },
+  "recipe_sha256": "a557dad75c03914fd01fdcdee5cff26485a5546102088f333a20286ac8908a42"
+}

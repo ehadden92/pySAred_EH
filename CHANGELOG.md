@@ -1,5 +1,12 @@
 # Changelog
 
+## pySAred_EH v2.0.0
+
+- Desktop interface migrated to PySide6. Windows x64 is available as a portable executable.
+- Sample dimensions and illumination controls are grouped by task. Check defaults when starting a new reduction.
+- Combined reductions support per-scan settings. Exports include replay information and covariance data. Earlier summaries remain readable where compatible.
+- Use the [2.0.0 installation guide](INSTALL.md) and version-specific build files.
+
 ## pySAred_EH v1.1.0
 
 Main changes compared to pySAred_EH v1.0.1:

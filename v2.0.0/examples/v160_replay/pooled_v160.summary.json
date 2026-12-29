@@ -1,0 +1,186 @@
+{
+  "schema": "pysared.aggregate-summary",
+  "schema_version": 1,
+  "engine": "EH-aggregate-1",
+  "application_version": "1.6.0",
+  "application_sha256": "a611d381360ebb437afb7420322c946afc8bf759bede045e3bd7a0f077515f08",
+  "environment": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "matplotlib": "3.10.8",
+    "pyqtgraph": "0.14.0",
+    "qt": "5.15.14",
+    "pyqt": "5.15.11",
+    "platform": "Linux"
+  },
+  "created": "2026-12-23T14:37:22+01:00",
+  "aggregation": {
+    "epsilon_theta_deg": 1e-08,
+    "bin_width_theta_deg": 0.2,
+    "bin_origin_theta_deg": 0.0,
+    "binning_coordinate": "recorded sample theta in degrees",
+    "mode": "NR",
+    "attestation": "Same synthetic sample/state and apparatus configuration.",
+    "selected_sources": [
+      {
+        "name": "synthetic_A.h5",
+        "path": "synthetic_A.h5",
+        "sha256": "ea50f887ffbd5e84b4344b4b5453ed48d5e34677af0cbd1d2b681b5c04e1f0b7",
+        "family": "legacy HDF5",
+        "instrument": "superadam",
+        "nomad": null,
+        "unpack_config": null,
+        "recorded_configuration": {}
+      },
+      {
+        "name": "synthetic_B.h5",
+        "path": "synthetic_B.h5",
+        "sha256": "1d0fc5a0f2efe50de635fd68c55f955ab4a1ff3b506e41901f8a20b0a7257100",
+        "family": "legacy HDF5",
+        "instrument": "superadam",
+        "nomad": null,
+        "unpack_config": null,
+        "recorded_configuration": {}
+      }
+    ],
+    "validation": [
+      {
+        "path": "synthetic_A.h5",
+        "status": "compatible",
+        "reasons": [],
+        "notes": [
+          "Attenuator state not recorded: confirm common transmission configuration."
+        ]
+      },
+      {
+        "path": "synthetic_B.h5",
+        "status": "compatible",
+        "reasons": [],
+        "notes": [
+          "Attenuator state not recorded: confirm common transmission configuration."
+        ]
+      }
+    ],
+    "selection_report": [
+      {
+        "path": "synthetic_A.h5",
+        "selected": true,
+        "status": "Not checked",
+        "reason": ""
+      },
+      {
+        "path": "synthetic_B.h5",
+        "selected": true,
+        "status": "Not checked",
+        "reason": ""
+      }
+    ],
+    "curvature_eligible": true
+  },
+  "channels": [
+    {
+      "pol": "uu",
+      "settings": {
+        "version": "1.6.0",
+        "wavelength": 5.183,
+        "relative_wavelength_fwhm": 0.004,
+        "l1": 2300.0,
+        "l2": 290.0,
+        "detector_distance": 2500.0,
+        "offset": 0.0,
+        "curvature": 0.0,
+        "footprint": true,
+        "sample_length": 50.0,
+        "shape": "Disk / Ellipse",
+        "normalization": "monitor",
+        "background": false,
+        "background_skip": 0.0,
+        "scale": 1.0,
+        "direct_beam": false,
+        "db_attenuator": 1.0,
+        "coordinate": "Qz",
+        "width_convention": "sigma",
+        "resolution_column": true,
+        "rounded_sared": false,
+        "left": 0,
+        "right": 0,
+        "skip_first": true,
+        "keep_negative": true,
+        "include_partial": false,
+        "remove_zero": false,
+        "mode": "Single File Mode",
+        "detector_active_width_mm": 300.0,
+        "detector_2theta_offset_deg": 0.0,
+        "s1_override": null,
+        "s2_override": null,
+        "monitor_channel": "Monitor1"
+      },
+      "roi": [
+        8,
+        24,
+        28,
+        36
+      ],
+      "background_roi": null,
+      "background_detector_roi": null,
+      "direct_beam_references": {},
+      "nomad": null,
+      "expected": {
+        "precision_significant_digits": 10,
+        "data": "c9ed5d61ddbc68ae0f4a7b243547a6862dc15b1fd993c16c0ef9f51668308e5f",
+        "covariance": "e24c17776c291082fd62ed0d9bf7da98cd9b24c6d1e1ad98c2fd2424380454cb",
+        "channel_rows": "79fe9836b0e940e51b522e4e1f3f8c19692ad0609a8902670381045316041403",
+        "raw_frames": "79fe9836b0e940e51b522e4e1f3f8c19692ad0609a8902670381045316041403"
+      },
+      "membership_sha256": "1823df7929d04195e4f1f5c928d80082a2e7c51bd27f60d394569e58b2562bff",
+      "kernel_sha256": "d04e63c15a74c4171c410c3ba03b998d0059d6608d2a1db4214b01e17548f463"
+    }
+  ],
+  "name": "combined_scans",
+  "joint_statistics_file": null,
+  "joint_statistical_fingerprint": {
+    "channels": [
+      "uu"
+    ],
+    "offsets": [
+      0,
+      5
+    ],
+    "factor_ids": [],
+    "factors": "db392b6f5c8419d5c3c974a3a1851b2e6ef37a20048f1b1f9eed9f7a2e14d1da",
+    "rows": [
+      [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    ]
+  },
+  "display": {
+    "renderer": "Existing view",
+    "axes": "Pixel vs. Point",
+    "scale": "Log",
+    "colormap": "viridis",
+    "vmin": "",
+    "vmax": "",
+    "max_angular_bin": "",
+    "detector_column_bin": 5,
+    "pixel_angle_sign": -1,
+    "flip": false,
+    "show_rois": true,
+    "background_detector_roi": [
+      8,
+      24,
+      12,
+      20
+    ],
+    "background_follow_signal_height": true,
+    "reflectivity_renderer": "Existing preview",
+    "polarization": "uu"
+  },
+  "recipe_sha256": "8185be3822f89535634459d76c18f27aec48330499941d6719d6ee8aeb56bd4a"
+}
