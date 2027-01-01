@@ -387,3 +387,24 @@ def test_equivalent_widths_and_centroids_are_computed_in_export_coordinate(aggre
 def test_reject_unsupported_bin_origin_in_summary(aggregate,tmp_path):
     a=repeat(tmp_path/'00133.h5');build(aggregate,[a]);aggregate.lineEdit_saveAt.setText(str(tmp_path/'out'));aggregate.f_button_reduceSFM();summary=next((tmp_path/'out').glob('*_summary.txt'));recipe=(m._read_aggregate_recipe(summary) or m._read_reduction_recipe(summary));recipe['aggregation']['bin_origin_theta_deg']=.005;recipe['recipe_sha256']=m._recipe_checksum(recipe);summary.write_text(json.dumps(recipe))
     with pytest.raises(ValueError,match='zero-origin'):m._read_aggregate_recipe(str(summary))
+
+
+def test_pooled_convention_conversion_uses_signed_native_reference(aggregate,tmp_path):
+    a=repeat(tmp_path/'00191.h5');b=repeat(tmp_path/'00192.h5',scale=2)
+    for path in [a,b]:
+        with h5py.File(path,'r+') as f:
+            r=f['S00001']
+            for ds in ['instrument/motors/th/value','instrument/motors/tth/value','instrument/scalers/data','instrument/detectors/psd/data']:
+                r[ds][...]=r[ds][...][::-1]
+            theta=r['instrument/motors/th/value'][...]
+    w=aggregate;build(w,[a,b],width=.3);k=-.12345678901234567
+    w.lineEdit_instrument_sampleCurvature.setText(repr(k));w.f_SFM_reflectivityPreview_load()
+    assert w._sfm_valid,w.statusbar.currentMessage()
+    original=w._sfm_results[0];ref=m._reference_angle_step(theta)
+    assert ref<0 and w._curvature_conversion_reference()==ref
+    w.comboBox_curvature_convention.setCurrentIndex(1)
+    assert w.lineEdit_instrument_sampleCurvature.exactValue()==float(ref*np.tan(k))
+    assert w._sfm_valid,w.statusbar.currentMessage()
+    for key in ('y','covariance','mask'):np.testing.assert_array_equal(w._sfm_results[0][key],original[key])
+    w.comboBox_curvature_convention.setCurrentIndex(0)
+    assert w.lineEdit_instrument_sampleCurvature.exactValue()==k

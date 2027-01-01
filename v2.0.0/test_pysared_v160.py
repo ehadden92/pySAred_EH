@@ -597,6 +597,7 @@ def test_mesh_coordinates_and_real_cell_cursor(window,tmp_path,app,mode,flip):
 def test_background_roi_visible_in_existing_and_mesh_views(window,tmp_path,mode):
  p=make_legacy(tmp_path/'00061.h5');bind(window,p)
  window.f_SFM_reflectivityPreview_load()
+ assert not window.checkBox_2D_background_roi.isChecked();window.checkBox_2D_background_roi.setChecked(True)
  with m.QtCore.QSignalBlocker(window.comboBox_SFM_2Dmap_axes):window.comboBox_SFM_2Dmap_axes.setCurrentText(mode)
  window.f_SFM_2Dmap_draw();assert any(name.startswith('Background ROI') for name,item in window._map_roi_items)
  window.comboBox_2D_renderer.setCurrentIndex(1);window.f_SFM_2Dmap_draw()

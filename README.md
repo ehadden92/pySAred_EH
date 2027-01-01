@@ -1,24 +1,29 @@
 # pySAred_EH 2.0.0
 
-Desktop software for reducing SuperADAM and MiniADAM neutron reflectometry scans. It reads supported HDF5 (`.h5`) and NOMAD NeXus (`.nxs`) files locally.
+Desktop software for reducing SuperADAM and MiniADAM neutron reflectometry scans from supported HDF5 (.h5) and NOMAD NeXus (.nxs) files.
 
-[Download v2.0.0](https://github.com/ehadden92/pySAred_EH/releases/tag/v2.0.0) · [Install and run](INSTALL.md) · [Source](v2.0.0/) · [Security](SECURITY.md)
+[Download corrected v2.0.0](https://github.com/ehadden92/pySAred_EH/releases/tag/v2.0.0) · [Installation and first use](INSTALL.md) · [Curvature correction](CURVATURE.md) · [Source and tests](v2.0.0/) · [Security](SECURITY.md)
 
-## Reduce a scan
+**Correction notice:** The initial v2.0.0 distribution could reject nonzero curvature on nonuniform angular grids. Use the corrected distribution and its release checksums; review affected earlier reductions.
 
-1. Open a scan. Check the detector image, channel order, monitor and slit settings against the acquisition log. For older files, confirm any inferred spin assignment.
-2. Select the signal and background regions. Verify the sample shape and dimensions in millimetres. For an ellipse, enter both full axes. For a diamond, enter both full diagonals. Enter the actual transverse dimension D_y, greater than zero and at most 500 mm.
-3. Review the correction switches and normalization. New reductions default to **Two-slit vertical profile** and **Within transverse sample span**. Check that the recorded openings are available. Choose **Full sample width** only if appropriate for the measurement.
-4. Inspect the curve before export. Keep the table, covariance file and summary together. Keep the original scans for replay. Check the resolution convention in the output before fitting.
+## Reduction workflow
 
-For a previous reduction, use **Export → Load reduction summary**. Confirm that verification succeeds before using the exported data. Save new results separately.
+- Check detector frames, channel order, exposure and recorded apertures against the acquisition log. For older NeXus scans without flipping states, confirm the proposed spin assignment.
+- Select non-overlapping signal and background detector regions. Enter the actual sample dimensions in mm (full ellipse axes or diamond diagonals, not half-lengths). Review angular offsets, curvature and correction switches.
+- New reductions default to **Two-slit vertical profile** and **Within transverse sample span**. This assumes centred illumination and a geometrical two-slit profile; full incident-beam normalization also includes transverse losses. Use a different illumination model only when its assumptions are appropriate. Check the footprint switch and direct-beam or scale normalization separately.
+- The resolution column defaults to standard deviation (σ); FWHM is optional. This is a Gaussian-equivalent incident-beam estimate, not the complete sample/detector acceptance or curvature-interpolation resolution.
+- Combine only scans with compatible instrument and sample state and angular overlap. For nonzero curvature on differing native grids, correct each scan separately before pooling.
 
-A separate scientific publication describing the underlying methodology and its validation is in preparation.
+## Export and replay
 
-## Versions and credit
+Keep the original scans, reduction summary, exported table and covariance archive together, preserving row order. Combined multi-channel reductions may also include joint statistics. For a previous reduction, use **Export → Load reduction summary** and confirm successful verification. Clear or forget the summary before a new reduction. A summary cannot replace the original scans.
 
-Use the [versioned build instructions](v2.0.0/REBUILD.md) for 2.0.0. Root-level Python scripts, `requirements.txt` and `SHA256SUMS.txt` belong to earlier releases. See the [change history](CHANGELOG.md).
+The [installation guide](INSTALL.md) includes a synthetic first reduction. The [curvature guide](CURVATURE.md) explains the conventions and support restrictions. Source and tests in the versioned directory remain the exact verified distribution; the repository-level guides accompany that distribution. A scientific publication describing the underlying methods and validation is in preparation.
+
+## Version and credit
+
+Use the [versioned build instructions](v2.0.0/REBUILD.md). Root-level Python scripts, requirements.txt and SHA256SUMS.txt belong to earlier releases. See the [change history](CHANGELOG.md).
 
 Dr. Alexey Klechikov authored pySAred v1.5.3. Dr. Elhoucine Hadden developed the pySAred_EH extensions. Cite the version used via [CITATION.cff](CITATION.cff).
 
-Version 2.0.0 uses [GPLv3 only](v2.0.0/LICENSE) with [attribution and origin terms](v2.0.0/NOTICE.md). Retain the [upstream MIT notice](v2.0.0/LICENSE-upstream-MIT.txt) and [third-party notices](v2.0.0/THIRD_PARTY_NOTICES.txt). [Earlier releases](https://github.com/ehadden92/pySAred_EH/releases) retain their original terms.
+Version 2.0.0 uses [GPLv3 only](v2.0.0/LICENSE) with [attribution and origin terms](v2.0.0/NOTICE.md). Preserve the [upstream MIT notice](v2.0.0/LICENSE-upstream-MIT.txt) and [third-party notices](v2.0.0/THIRD_PARTY_NOTICES.txt). Earlier releases retain their original terms.

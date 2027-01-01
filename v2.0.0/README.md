@@ -2,14 +2,14 @@
 
 Desktop reduction of SuperADAM and MiniADAM neutron reflectometry scans. This candidate reads supported HDF5 and NOMAD NeXus files locally. It requires no instrument connection.
 
-[Installation and first reduction](INSTALL.md) · [Security](SECURITY.md) · [Rebuild](REBUILD.md) · [Changes](CHANGELOG.md)
+[Installation and first reduction](INSTALL.md) · [Security](SECURITY.md) · [Rebuild](REBUILD.md) · [Changes](CHANGELOG.md) · [Curvature correction and display](CURVATURE.md)
 
 ## Reduction controls
 
 - Inspect the detector image, channel order, monitors and recorded apertures before defining signal and background regions. For older NeXus files without flipping states, verify the proposed channel assignment against the acquisition log.
 - Enter full dimensions in mm. For an ellipse, D_x and D_y are the longitudinal and transverse axes. For a diamond they are the full diagonals. The initial equal values describe a disk or a square rotated by 45°. Enter the actual D_y independently, above zero and at most 500 mm.
 - New reductions use **Two-slit vertical profile** and **Within transverse sample span**. The latter normalizes over the transverse extent of the sample. Full incident beam uses the whole profile and requires D_y. If vertical aperture records are missing, use **Full sample width** only when uniform illumination is justified. Check the footprint correction switch separately.
-- Review angular offsets, curvature, excluded rows and normalization before export. The resolution convention defaults to standard deviation. Check the selected convention and column labels before fitting. Combine only compatible scans with angular overlap.
+- Review angular offsets, curvature, excluded rows and normalization before export. Curvature (rad) remains the default; direct angular shear (degrees/pixel) is optional. Both use measured-angle interpolation on regular and nonuniform native grids. Converted values are displayed to six decimals and retain full numerical precision; the optional reference and gap controls are collapsed under Advanced curvature settings. See [curvature correction](CURVATURE.md). The resolution convention defaults to standard deviation. Check the selected convention and column labels before fitting. Combine only compatible scans with angular overlap.
 
 ## Output and replay
 

@@ -73,12 +73,12 @@ def test_disjoint_descending_scans_and_gaps_are_safe(aggregate,tmp_path):
     assert not np.any((r['theta_raw']>.180000001)&(r['theta_raw']<.339999999))
 
 
-def test_irregular_grid_rejected_except_explicit_zero_override(aggregate,tmp_path):
+def test_irregular_grid_angular_correction_and_explicit_zero_override(aggregate,tmp_path):
     a=scan(tmp_path/'01007.h5');b=scan(tmp_path/'01008.h5',start=.2)
     with h5py.File(b,'r+') as f:
         f['S00001/instrument/motors/th/value'][4]+=.001;f['S00001/instrument/motors/tth/value'][4]+=.002
     aggregate.lineEdit_instrument_sampleCurvature.setText('.3');aggregate.comboBox_aggregate_curvature.setCurrentIndex(1);aggregate.add_aggregate_files([str(a),str(b)]);aggregate.checkBox_aggregate_state.setChecked(True);aggregate.lineEdit_aggregate_state.setText('same')
-    with pytest.raises(ValueError,match='regular original'):aggregate._build_aggregation_checked()
+    aggregate._build_aggregation_checked();assert aggregate._sfm_valid,aggregate.statusbar.currentMessage()
     aggregate.table_aggregate_sources.item(1,4).setText('0');aggregate._build_aggregation_checked();assert aggregate._sfm_valid,aggregate.statusbar.currentMessage()
 
 
@@ -228,3 +228,19 @@ def test_platform_roundoff_in_verified_plan():
     entry['native_theta_step_deg'] = next(iter(plan['sources'].values()))['uu']['native_theta_step_deg']
     entry['native_curvature'] += 1e-12
     assert not m._equivalent_curvature_plan(plan, other)
+
+
+def test_shared_aggregate_conversion_uses_exact_reference_despite_display_rounding(aggregate,tmp_path):
+    a=scan(tmp_path/'01024.h5');b=scan(tmp_path/'01025.h5',start=.14,step=.02)
+    k=.19345678901234567;ref=.0105678912345678
+    d,r=individual(aggregate,[a,b],shared=k,step=ref,width=.03)
+    w=aggregate;w.lineEdit_aggregate_reference_step.formatExactValue(3)
+    assert w.lineEdit_aggregate_reference_step.text()==f'{ref:.3f}'
+    assert w._curvature_options([str(a),str(b)])['curvature_reference_step']==ref
+    assert w.panel_aggregate_curvature_advanced.isHidden()
+    expected=float(ref*np.tan(k));w.comboBox_curvature_convention.setCurrentIndex(1)
+    assert w._sfm_valid and w.lineEdit_instrument_sampleCurvature.exactValue()==expected
+    np.testing.assert_array_equal(w._sfm_results[0]['y'],r['y'])
+    np.testing.assert_array_equal(w._sfm_results[0]['covariance'],r['covariance'])
+    w.comboBox_curvature_convention.setCurrentIndex(0)
+    assert w._read_reduction_settings(True)['curvature']==k

@@ -451,9 +451,106 @@ def _resampling_operator(n, shift):
     return a, valid
 
 
+# Angular shear is expressed in signed degrees per detector column.  The
+# historical kappa remains an input convention, not a physical angle/pixel.
+_ANGULAR_CURVATURE = 'angular-linear-v1'
+
+
+def _reference_angle_step(theta):
+    d=np.diff(np.asarray(theta,float))
+    d=d[np.isfinite(d)&(d!=0)]
+    if not len(d):return None
+    if np.allclose(d,d[0],rtol=1e-6,atol=1e-10):return float(d[0])
+    return float(np.copysign(np.median(np.abs(d)),d[0]))
+
+
+def _curvature_active(settings):
+    return bool(settings.get('curvature_shear_deg_per_pixel',0.) if settings.get('curvature_convention')=='angular' else settings['curvature'])
+
+
+def _validate_curvature_settings(settings):
+    alg=settings.get('curvature_algorithm')
+    keys=('curvature_convention','curvature_shear_deg_per_pixel','curvature_reference_step_deg','curvature_max_gap_deg')
+    if alg is None:
+        if any(k in settings for k in keys):raise ValueError('Curvature settings require a recognized algorithm.')
+        return
+    if alg!=_ANGULAR_CURVATURE or settings.get('curvature_convention') not in ('radians','angular'):raise ValueError('Unknown curvature algorithm or input convention.')
+    for key in keys[1:]:
+        v=settings.get(key)
+        if v is not None and (isinstance(v,bool) or not isinstance(v,(int,float)) or not np.isfinite(v)):raise ValueError('Invalid curvature setting: '+key)
+    if settings.get('curvature_reference_step_deg')==0 or (settings.get('curvature_max_gap_deg') is not None and settings['curvature_max_gap_deg']<=0):raise ValueError('Reference step must be nonzero; gap limit must be positive.')
+    if settings['curvature_convention']=='angular':
+        if settings.get('curvature_shear_deg_per_pixel') is None or settings['curvature']!=0:raise ValueError('Direct shear requires a finite value and no radian parameter.')
+    elif settings.get('curvature_shear_deg_per_pixel') is not None:raise ValueError('Radian mode cannot also specify direct shear.')
+
+
+def _angular_curvature_spec(settings,theta,breaks=()):
+    if settings.get('curvature_algorithm')!=_ANGULAR_CURVATURE:return None
+    _validate_curvature_settings(settings)
+    t=np.asarray(theta,float)
+    step=settings.get('curvature_reference_step_deg')
+    if step is None:step=_reference_angle_step(t)
+    convention=settings['curvature_convention']
+    if convention=='radians':
+        if settings['curvature'] and step is None:raise ValueError('No nonzero angle increment; enter a signed reference step or direct angular shear.')
+        shear=0. if not settings['curvature'] else float(step*np.tan(settings['curvature']))
+    else:shear=float(settings['curvature_shear_deg_per_pixel'])
+    if not np.isfinite(shear):raise ValueError('Angular shear is not finite.')
+    return dict(algorithm=_ANGULAR_CURVATURE,convention=convention,reference_step_deg=step,
+        angular_shear_deg_per_pixel=shear,max_gap_deg=settings.get('curvature_max_gap_deg'),
+        acquisition_breaks=sorted(set(int(b) for b in breaks if 0<int(b)<len(t))))
+
+
+def _angular_segments(theta,breaks=(),max_gap=None):
+    """Disjoint acquisition-order monotonic runs. No pooling of repeated rows."""
+    t=np.asarray(theta,float)
+    boundaries=set(int(b) for b in breaks if 0<int(b)<len(t))
+    direction=0
+    for i,d in enumerate(np.diff(t),1):
+        sign=int(np.sign(d))
+        if i in boundaries or not sign or (direction and sign!=direction) or (max_gap is not None and abs(d)>max_gap):
+            boundaries.add(i);direction=0
+        else:direction=sign
+    return np.split(np.arange(len(t)),sorted(boundaries))
+
+
+def _angular_resampling_operator(theta,shift_deg,breaks=(),max_gap=None,segments=None):
+    """Sparse linear operator on measured angles; no extrapolation or crossing a break."""
+    t=np.asarray(theta,float);n=len(t)
+    if not np.isfinite(shift_deg) or not np.all(np.isfinite(t)):raise ValueError('Nonfinite angular curvature coordinates.')
+    if shift_deg==0:return _resampling_operator(n,0.)
+    segments=_angular_segments(t,breaks,max_gap) if segments is None else segments
+    rr=[];cc=[];ww=[];valid=np.zeros(n,bool)
+    for indices in segments:
+        if len(indices)<2:continue
+        axis=t[indices];direction=1 if axis[-1]>axis[0] else -1
+        u=direction*axis
+        q=u-direction*shift_deg
+        # The exact regular-grid formula is an algebraically equivalent
+        # fast path, with the same boundary policy and native row identities.
+        step=axis[1]-axis[0]
+        if np.allclose(np.diff(axis),step,rtol=0,atol=8*np.finfo(float).eps*max(1.,np.max(np.abs(axis)))):
+            a,v=_resampling_operator(len(indices),shift_deg/step)
+            coo=a.tocoo();rr.extend(indices[coo.row]);cc.extend(indices[coo.col]);ww.extend(coo.data);valid[indices]=v;continue
+        good=(q>=u[0])&(q<=u[-1]);rows=np.flatnonzero(good)
+        if not len(rows):continue
+        right=np.clip(np.searchsorted(u,q[rows],side='left'),1,len(u)-1);left=right-1
+        fraction=(q[rows]-u[left])/(u[right]-u[left])
+        rr.extend(indices[rows]);rr.extend(indices[rows]);cc.extend(indices[left]);cc.extend(indices[right]);ww.extend(1-fraction);ww.extend(fraction);valid[indices[rows]]=True
+    a=_csr_matrix((ww,(rr,cc)),shape=(n,n));a.eliminate_zeros()
+    return a,valid
+
+
+def _nomad_curvature_breaks(resolver,pol):
+    if not getattr(resolver,'is_nomad_nxs',lambda:False)():return []
+    frames=_nomad_frame_indices(resolver,pol)
+    missing=_nomad_acquisition_info(resolver)['excluded_indices']
+    return [i for i in range(1,len(frames)) if np.any((missing>frames[i-1])&(missing<frames[i]))]
+
+
 def _reduce_count_profiles(projection, signal, background=None, exposure=None,
                            monitor_poisson=False, curvature=0., background_used=None,
-                           theta=None, background_projection=None, background_area_scale=None, allow_column_overlap=False):
+                           theta=None, background_projection=None, background_area_scale=None, allow_column_overlap=False, angular_spec=None):
     """Rates and full first-order covariance from ORIGINAL detector counts.
 
     All rows retain their native index. Invalid full-support rows remain
@@ -483,11 +580,17 @@ def _reduce_count_profiles(projection, signal, background=None, exposure=None,
     curvature = float(curvature)
     if not np.isfinite(curvature) or abs(curvature) >= np.pi/2 - 1e-8:
         raise ValueError('Curvature must be finite and strictly between -pi/2 and pi/2.')
-    if curvature and theta is not None and n > 1:
+    if angular_spec is None and curvature and theta is not None and n > 1:
         grid = _aligned_series(theta, n, 'Angle grid')
         steps = np.diff(grid)
         if np.any(steps == 0) or not np.allclose(steps, steps[0], rtol=1e-6, atol=1e-10):
             raise ValueError('Scan-index curvature requires a uniform nonzero angle step. Use zero curvature for this grid.')
+    angular=angular_spec is not None
+    if angular:
+        grid=_aligned_series(theta,n,'Angle grid')
+        shear=float(angular_spec['angular_shear_deg_per_pixel'])
+        segments=_angular_segments(grid,angular_spec['acquisition_breaks'],angular_spec['max_gap_deg'])
+        angular_spec=dict(angular_spec,segments=[g.tolist() for g in segments])
     xc = (sl + sr - 1) / 2.
     rate = np.zeros(n)
     covariance = np.zeros((n, n))
@@ -502,8 +605,8 @@ def _reduce_count_profiles(projection, signal, background=None, exposure=None,
         roles.append(('background', bl, br, -((sr-sl)/(br-bl) if background_area_scale is None else _positive_number(background_area_scale,'Background area scale'))))
     for role, left, right, coefficient in roles:
         for x in range(left, right):
-            shift = (x - xc) * np.tan(curvature)
-            a, valid = _resampling_operator(n, shift)
+            shift = (x - xc) * (shear if angular else np.tan(curvature))
+            a, valid = (_angular_resampling_operator(grid,shift,segments=segments) if angular else _resampling_operator(n, shift))
             validity[:, x] = valid
             count_image[:, x] = np.asarray(a @ p[:, x]).reshape(-1)
             count_image[~valid, x] = np.nan
@@ -517,9 +620,9 @@ def _reduce_count_profiles(projection, signal, background=None, exposure=None,
             counts = p[:, x] if role=='signal' else bp[:,x]
             rate += np.asarray(op @ (counts / exposure)).reshape(-1)
             covariance += (op.multiply((counts / exposure**2)[None, :]) @ op.T).toarray()
-            if monitor_poisson:
-                monitor_jac += op.multiply((counts / exposure)[None, :]).toarray()
+            monitor_jac += op.multiply((counts / exposure)[None, :]).toarray()
             operators.append((x, float(shift)))
+    detector_covariance=covariance.copy() if monitor_poisson else covariance
     if monitor_poisson:
         covariance += (monitor_jac / exposure[None, :]) @ monitor_jac.T
     signal_full = signal_support == sr-sl
@@ -531,6 +634,7 @@ def _reduce_count_profiles(projection, signal, background=None, exposure=None,
                 full_support=full, calculable=calculable, signal_support=signal_support,
                 background_support=background_support, background_used=used,
                 count_image=count_image, validity=validity, exposure=exposure,
+                angular_curvature=angular_spec, shift_units='degrees' if angular else 'scan indices', monitor_jacobian=monitor_jac, detector_covariance=detector_covariance,
                 source_columns=np.array([v[0] for v in operators], int),
                 shifts=np.array([v[1] for v in operators]), reference_x=xc,
                 background_scale=0. if background is None else (sr-sl)/(br-bl) if background_area_scale is None else float(background_area_scale))
@@ -1209,12 +1313,23 @@ def _array_digest(values,precision=10):
     return h.hexdigest()
 
 
+def _curvature_fingerprint(spec):
+    def canonical(v):
+        if isinstance(v,float):return format(v,'.12g')
+        if isinstance(v,dict):return {k:canonical(x) for k,x in v.items()}
+        if isinstance(v,list):return [canonical(x) for x in v]
+        return v
+    return _hashlib.sha256(_json.dumps(canonical(spec),sort_keys=True,allow_nan=False).encode()).hexdigest()
+
+
 def _numeric_fingerprint(result):
     mask=result['mask'];cov=result['covariance'][np.ix_(mask,mask)]
     columns=[result['coordinate'][mask],result['y'][mask],np.sqrt(np.maximum(0,np.diag(cov)))]
     if result['metadata']['settings']['resolution_column']:columns.append(result['resolution'][mask])
     proof=dict(precision_significant_digits=10,data=_array_digest(np.column_stack(columns)),covariance=_array_digest(cov),
                 channel_rows=_array_digest(np.flatnonzero(mask)),raw_frames=_array_digest(result['raw_frame_indices'][mask]))
+    if result['metadata'].get('angular_curvature') is not None:
+        proof['angular_curvature']=_curvature_fingerprint(result['metadata']['angular_curvature'])
     if _auto_beam_requested(result['metadata']['settings']):
         proof['beam_geometry']=_beam_geometry_digest(result['metadata']['beam_geometry'])
     return proof
@@ -1271,6 +1386,7 @@ def _validate_recipe(recipe):
         if channel.get('pol') not in ('uu','dd','du','ud'):raise ValueError('Unknown polarization label in summary.')
         settings=channel.get('settings',{})
         _footprint_parameters(settings)
+        _validate_curvature_settings(settings)
         if settings.get('footprint_coverage') == _FOOTPRINT_FINITE:
             for key in ('beam_transverse_width_mm', 'sample_transverse_size_mm'):
                 if isinstance(settings.get(key), bool) or not isinstance(settings.get(key), (int, float)):
@@ -1318,6 +1434,9 @@ def _validate_recipe(recipe):
         if settings['background'] and (not isinstance(bg,list) or len(bg)!=2 or any(isinstance(v,bool) or not isinstance(v,int) for v in bg)):
             raise ValueError('Missing background ROI in summary.')
         expected=channel.get('expected',{})
+        angular_info=channel.get('angular_curvature')
+        if angular_info is not None and (not isinstance(angular_info,dict) or expected.get('angular_curvature')!=_curvature_fingerprint(angular_info)):
+            raise ValueError('Angular curvature verification does not match the recorded plan.')
         for key in ('data','covariance','channel_rows','raw_frames'):
             if not isinstance(expected.get(key),str) or len(expected[key])!=64 or any(c not in '0123456789abcdef' for c in expected[key]):raise ValueError('Missing numerical verification fingerprint: '+key)
         refs=channel.get('direct_beam_references',{})
@@ -3045,7 +3164,7 @@ class Ui_MainWindow(QtWidgets.QMainWindow):
         self.__create_element(self.lineEdit_instrument_distanceSampleToDetector, [225, 102, 41, 18], "lineEdit_instrument_distanceSampleToDetector", font=font_ee, text="2500")
         self.label_instrument_sampleCurvature = QtWidgets.QLabel(self.tab_instrumentSettings)
         self.__create_element(self.label_instrument_sampleCurvature, [10, 152, 241, 16], "label_instrument_sampleCurvature", font=font_ee, text="Sample curvature (in ROI) (SFM) (rad)")
-        self.lineEdit_instrument_sampleCurvature = QtWidgets.QLineEdit(self.tab_instrumentSettings)
+        self.lineEdit_instrument_sampleCurvature = _PrecisionLineEdit(self.tab_instrumentSettings)
         self.__create_element(self.lineEdit_instrument_sampleCurvature, [225, 152, 41, 18], "lineEdit_instrument_sampleCurvature", font=font_ee, text="0")
         self.label_instrument_offsetFull = QtWidgets.QLabel(self.tab_instrumentSettings)
         self.__create_element(self.label_instrument_offsetFull, [10, 175, 241, 16], "label_instrument_offsetFull", font=font_ee, text="Sample angle offset (th - deg)")
@@ -3152,7 +3271,7 @@ class Ui_MainWindow(QtWidgets.QMainWindow):
         self.__create_element(self.label_SFM_detectorImage_cursor, [430, 7, 40, 16], "label_SFM_detectorImage_cursor", font=font_ee, text="Cursor")
         self.horizontalSlider_SFM_detectorImage_index = QtWidgets.QSlider(self.tab_SFM_detectorImage)
         self.__create_element(self.horizontalSlider_SFM_detectorImage_index, [475, 5, 90, 20], "horizontalSlider_SFM_detectorImage_index")
-        self.horizontalSlider_SFM_detectorImage_index.setOrientation(QtCore.Qt.Horizontal)
+        self.horizontalSlider_SFM_detectorImage_index.setOrientation(QtCore.Qt.Horizontal);self.horizontalSlider_SFM_detectorImage_index.setMinimumWidth(135)
         self.horizontalSlider_SFM_detectorImage_index.setMinimum(0)
         self.horizontalSlider_SFM_detectorImage_index.setMaximum(0)
         self.horizontalSlider_SFM_detectorImage_index.setSingleStep(1)
@@ -3650,20 +3769,9 @@ def _aggregate_pool_math(net,variance,exposure,gain,groups,monitor_poisson=False
     return dict(y=y,covariance=covariance,transform=transform,denominator=denom,reference_jacobian=ref_jac,monitor_jacobian=jm)
 
 
-def _aggregate_shear_core(projection,signal,background,exposure,curvature,background_used,theta,bg_projection=None,area_scale=None):
-    core=_reduce_count_profiles(projection,signal,background,exposure,False,curvature,background_used,theta,
-        background_projection=bg_projection,background_area_scale=area_scale,allow_column_overlap=bg_projection is not None)
-    n=len(theta);p=np.asarray(projection,float);bp=p if bg_projection is None else np.asarray(bg_projection,float);e=np.asarray(exposure,float)
-    jac=np.zeros((n,n));sl,sr=signal;xc=(sl+sr-1)/2
-    roles=[(sl,sr,p,np.ones(n))]
-    if background is not None:
-        bl,br=background;roles.append((bl,br,bp,-float(area_scale)*np.asarray(background_used,float)))
-    for left,right,counts,factor in roles:
-        for x in range(left,right):
-            a,_=_resampling_operator(n,(x-xc)*np.tan(curvature));op=a.multiply(factor[:,None])
-            jac+=op.multiply((counts[:,x]/e)[None,:]).toarray()
-    core['monitor_jacobian']=jac;core['detector_covariance']=core['covariance']
-    return core
+def _aggregate_shear_core(projection,signal,background,exposure,curvature,background_used,theta,bg_projection=None,area_scale=None,angular_spec=None):
+    return _reduce_count_profiles(projection,signal,background,exposure,False,curvature,background_used,theta,
+        background_projection=bg_projection,background_area_scale=area_scale,allow_column_overlap=bg_projection is not None,angular_spec=angular_spec)
 
 
 def _aggregate_resolution(q,sigma_q,weights,groups):
@@ -4015,7 +4123,7 @@ H5Resolver.monitor_and_time=_monitor_time_with_aggregation
 def _aggregate_calculate_pooled(owner,dataset,settings,db_name=''):
     dataset.assert_unchanged()
     if not dataset.attestation:raise ValueError('Confirm and describe the common sample state before reducing combined data.')
-    if settings['curvature'] and not dataset.curvature_eligible:raise ValueError('Nonzero curvature requires all selected files to share the same regular native angle grid and geometry. Use zero curvature or combine compatible repeats only.')
+    if _curvature_active(settings) and not dataset.curvature_eligible:raise ValueError('Nonzero curvature requires all selected files to share the same regular native angle grid and geometry. Use zero curvature or combine compatible repeats only.')
     results=[];roi=owner._signal_detector_roi();h,width=dataset.sources[0]['shape'];_validate_roi(roi,(h,width))
     bg=owner._background_detector_roi(roi,(h,width),strict=True) if settings['background'] else None
     if bg is not None and _rectangles_overlap(roi,bg):raise ValueError('Signal and background rectangles share detector pixels.')
@@ -4043,7 +4151,7 @@ def _aggregate_calculate_pooled(owner,dataset,settings,db_name=''):
         variance=signal+(0. if bg is None else scale_bg**2)*bcounts*used
         full=np.ones(n,bool);calculable=np.ones(n,bool);validity=np.ones(p.shape,bool);native_core=None
         original_obs=obs;original_groups=c['groups'];original_arrays=dict(theta=theta_raw,q=q,sigma_q=sig,exposure=exposure,gain=gain)
-        if settings['curvature']:
+        if _curvature_active(settings):
             # Match the exact native grid first, then shear. Coarse bins are
             # formed after the native correction, never in the new row grid.
             native_groups=_aggregate_groups(theta_raw,_AGGREGATE_GRID_TOL)
@@ -4053,7 +4161,7 @@ def _aggregate_calculate_pooled(owner,dataset,settings,db_name=''):
             native_first=np.array([g[0] for g in native_groups]);exposure=np.array([exposure[g].sum() for g in native_groups]) if normalize else np.ones(len(native_groups))
             theta_raw=theta_raw[native_first];theta=theta_raw-settings['offset'];q=q[native_first];tth=tth[native_first];s1=s1[native_first];s2=s2[native_first];sig=sig[native_first]
             gain=gain[native_first];base=base[native_first];ref_rates=ref_rates[native_first];ref_keys=ref_keys[native_first];footprint=footprint[native_first];predicted=predicted[native_first];physical=physical[native_first];used=used[native_first]
-            native_core=_aggregate_shear_core(p,roi[2:4],None if bg is None else bg[2:4],exposure,settings['curvature'],used,theta_raw,bp,scale_bg)
+            native_core=_aggregate_shear_core(p,roi[2:4],None if bg is None else bg[2:4],exposure,settings['curvature'],used,theta_raw,bp,scale_bg,angular_spec=_angular_curvature_spec(settings,theta_raw))
             net=native_core['rate']*exposure;variance=np.maximum(0,np.diag(native_core['detector_covariance']))*exposure**2
             full=native_core['full_support'];calculable=native_core['calculable'];validity=native_core['validity']
             groups=_aggregate_groups(theta_raw,dataset.epsilon,dataset.bin_width,dataset.origin)
@@ -4090,7 +4198,7 @@ def _aggregate_calculate_pooled(owner,dataset,settings,db_name=''):
         fp=np.array([w@footprint[g] for g,w in zip(groups,weights)]);pf=np.array([w@predicted[g] for g,w in zip(groups,weights)])
         background_used_b=np.array([np.any(used[g]) for g in groups])
         core=dict(rate=y.copy(),covariance=cov,full_support=full_b,calculable=calc_b,signal_support=np.where(full_b,roi[3]-roi[2],np.where(calc_b,1,0)),background_support=np.where(full_b,0 if bg is None else bg[3]-bg[2],0),background_used=background_used_b,
-            count_image=display_counts,validity=support,exposure=exposure_b,source_columns=np.arange(width),shifts=np.zeros(width),reference_x=(roi[2]+roi[3]-1)/2,background_scale=0 if bg is None else scale_bg)
+            count_image=display_counts,validity=support,exposure=exposure_b,angular_curvature=None if native_core is None else native_core.get('angular_curvature'),source_columns=np.arange(width),shifts=np.zeros(width),reference_x=(roi[2]+roi[3]-1)/2,background_scale=0 if bg is None else scale_bg)
         coordinate=qb if settings['coordinate']=='Qz' else thb if settings['coordinate']=='Degrees' else np.deg2rad(thb)
         resolution=sigma_b.copy() if settings['coordinate']=='Qz' else sigma_theta_b.copy() if settings['coordinate']=='Degrees' else np.deg2rad(sigma_theta_b)
         if settings['width_convention']=='FWHM':resolution*=_SQ8LN2
@@ -4105,9 +4213,9 @@ def _aggregate_calculate_pooled(owner,dataset,settings,db_name=''):
             position_weight='selected exposure times correction response' if normalize else 'Monitor 1 if complete, otherwise time, otherwise equal',
             coordinate_policy='Q and theta centroids and equivalent widths are calculated in their own coordinates. Finite-bin centroids need not satisfy Q=4pi*sin(mean theta)/lambda.',
             sigma_theta_deg=sigma_theta_b.tolist(),
-            curvature='Native regular-grid correction before optional binning' if settings['curvature'] else 'No curvature',
+            curvature='Native regular-grid correction before optional binning' if _curvature_active(settings) else 'No curvature',
             resolution_scope='Instrumental equivalent sigma plus actual grouping spread. Empirical shear is not a calibrated bending-resolution model.')
-        metadata=dict(version=EH_VERSION,source_file=dataset.path,source_sha256=owner._file_hash_cached(dataset.path),application_sha256=owner._file_hash_cached(__file__),pol=pol,settings=dict(settings),roi=list(roi),background_roi=None if bg is None else list(bg[2:]),background_detector_roi=bg,background_area_scale=core['background_scale'],reference_detector_column=core['reference_x'],
+        metadata=dict(version=EH_VERSION,source_file=dataset.path,source_sha256=owner._file_hash_cached(dataset.path),application_sha256=owner._file_hash_cached(__file__),pol=pol,settings=dict(settings),roi=list(roi),background_roi=None if bg is None else list(bg[2:]),background_detector_roi=bg,background_area_scale=core['background_scale'],reference_detector_column=core['reference_x'],angular_curvature=core.get('angular_curvature'),
             exported_original_indices=np.flatnonzero(mask).tolist(),partial_original_indices=np.flatnonzero(~full_b).tolist(),required_unsupported_original_indices=np.flatnonzero(~calc_b).tolist(),exported_raw_frame_indices=np.flatnonzero(mask).tolist(),
             reduction_engine=_aggregate_engine_for_channels([dict(settings=settings)]),aggregation=aggregation,direct_beam_references={k:owner._db_details[k] for k in ref_vars},
             resolution_width=settings['width_convention'],resolution_coordinate=settings['coordinate'],resolution_model='Equivalent RMS of native instrumental widths and actual exposure/response-weighted bin positions',
@@ -4261,13 +4369,13 @@ def _write_aggregate_summary(owner,path,results,outputs):
     for result in results:
         meta=result['metadata'];aggregation=meta['aggregation']
         channels.append(dict(pol=result['pol'],export_metadata=result['export_metadata'],settings=meta['settings'],roi=meta['roi'],background_roi=meta['background_roi'],background_detector_roi=meta['background_detector_roi'],
-            direct_beam_references=meta['direct_beam_references'],nomad=None,expected=_numeric_fingerprint(result),membership_sha256=aggregation['membership_sha256'],kernel_sha256=aggregation['kernel_sha256'],footprint_assumptions=_footprint_parameters(meta['settings']),beam_geometry=meta.get('beam_geometry')))
+            direct_beam_references=meta['direct_beam_references'],nomad=None,expected=_numeric_fingerprint(result),membership_sha256=aggregation['membership_sha256'],kernel_sha256=aggregation['kernel_sha256'],footprint_assumptions=_footprint_parameters(meta['settings']),beam_geometry=meta.get('beam_geometry'),angular_curvature=meta.get('angular_curvature')))
         if 'validity_sha256' in aggregation:channels[-1].update(validity_sha256=aggregation['validity_sha256'],curvature_plan_sha256=aggregation['curvature_plan_sha256'],individual_support=aggregation['validity'],individual_curvature_plan=aggregation['curvature_plan'])
     individual=owner.dataset.curvature_mode=='individual'
     recipe=dict(schema=_AGGREGATE_SCHEMA,schema_version=2 if individual else 1,engine=_aggregate_engine_for_channels(channels,individual),application_version=EH_VERSION,application_sha256=owner._file_hash_cached(__file__),environment=_numerical_environment(),created=datetime.now().astimezone().isoformat(timespec='seconds'),
         aggregation=owner.dataset.descriptor(),channels=channels,name=owner.lineEdit_aggregate_name.text(),joint_statistics_file=getattr(owner,'_aggregate_joint_filename',None),joint_statistical_fingerprint=_aggregate_joint_statistics(results)['fingerprint'],
         display=dict(renderer=owner.comboBox_2D_renderer.currentText(),axes=owner.comboBox_SFM_2Dmap_axes.currentText(),scale=owner.comboBox_SFM_2Dmap_view_scale.currentText(),colormap=owner.comboBox_2D_colormap.currentText(),
-            vmin=owner.lineEdit_2D_vmin.text(),vmax=owner.lineEdit_2D_vmax.text(),max_angular_bin=owner.lineEdit_2D_gap.text(),detector_column_bin=int(owner.comboBox_SFM_2Dmap_lowerNumberOfPointsBy.currentText()),pixel_angle_sign=-1,flip=owner.checkBox_SFM_2Dmap_flip.isChecked(),show_rois=owner.checkBox_2D_rois.isChecked(),
+            vmin=owner.lineEdit_2D_vmin.text(),vmax=owner.lineEdit_2D_vmax.text(),max_angular_bin=owner.lineEdit_2D_gap.text(),detector_column_bin=int(owner.comboBox_SFM_2Dmap_lowerNumberOfPointsBy.currentText()),pixel_angle_sign=-1,flip=owner.checkBox_SFM_2Dmap_flip.isChecked(),show_rois=owner.checkBox_2D_rois.isChecked(),show_map_background_roi=owner.checkBox_2D_background_roi.isChecked(),show_detector_background_roi=owner.checkBox_detector_background_roi.isChecked(),
             background_detector_roi=owner._background_detector_roi(strict=False),background_follow_signal_height=owner.checkBox_background_follow_signal_y.isChecked(),polarization=owner.comboBox_SFM_2Dmap_polarisation.currentText()))
     recipe=_portable_recipe(recipe)
     recipe['attribution']=_CREDIT
@@ -4368,6 +4476,8 @@ H5Resolver.monitor_and_time=_individual_raw_view_exposure
 def _equivalent_curvature_plan(actual, recorded):
     """Allow only roundoff in derived trigonometric values of a checksum-verified plan."""
     import math
+    if actual.get('algorithm')==_ANGULAR_CURVATURE:
+        return _curvature_fingerprint(actual)==_curvature_fingerprint(recorded)
     normalized = _copy.deepcopy(actual)
     for source, channels in normalized['sources'].items():
         for pol, entry in channels.items():
@@ -4386,6 +4496,37 @@ def _equivalent_curvature_plan(actual, recorded):
 
 
 def _individual_curvature_plan(dataset,shared):
+    settings=shared if isinstance(shared,dict) else None
+    if settings is not None and settings.get('curvature_algorithm')==_ANGULAR_CURVATURE:
+        reference=settings.get('curvature_reference_step_deg')
+        if reference is None:reference=dataset.curvature_reference_step
+        if reference is None:
+            reference=next((step for source in dataset.sources for c in source['channels'].values() if (step:=_reference_angle_step(c['theta'])) is not None),None)
+        if settings['curvature_convention']=='angular':shear=float(settings['curvature_shear_deg_per_pixel'])
+        elif not settings['curvature']:shear=0.
+        elif reference is None:raise ValueError('Enter an explicit signed reference step or direct angular shear.')
+        else:shear=float(reference*np.tan(settings['curvature']))
+        plan={}
+        for source in dataset.sources:
+            channels={}
+            for pol,c in source['channels'].items():
+                step=_reference_angle_step(c['theta']);override=dataset.curvature_overrides.get(source['sha256'])
+                if override is not None:
+                    if override and step is None:raise ValueError('Native radian override needs a nonzero reference angular step.')
+                    native_shear=0. if not override else float(step*np.tan(override))
+                else:native_shear=shear
+                kappa=float(override) if override is not None else (float(np.arctan(native_shear/step)) if step else 0.)
+                native=dict(settings,curvature=0.,curvature_convention='angular',curvature_shear_deg_per_pixel=native_shear,curvature_reference_step_deg=step)
+                info=source.get('nomad') or {};missing=np.asarray(info.get('excluded_unrecorded_frames',[]),int)
+                raw=np.asarray(c.get('raw_indices',c.get('raw',[])))
+                breaks=[i for i in range(1,len(raw)) if np.any((missing>raw[i-1])&(missing<raw[i]))]
+                spec=_angular_curvature_spec(native,c['theta'],breaks)
+                spec['segments']=[g.tolist() for g in _angular_segments(c['theta'],breaks,spec['max_gap_deg'])]
+                channels[pol]=dict(native_theta_step_deg=step,native_curvature=kappa,angular_shear_deg_per_column=native_shear,
+                    origin='native override' if override is not None else 'shared angular shear',angular_curvature=spec)
+            plan[source['sha256']]=channels
+        return dict(shared_curvature=settings['curvature'],reference_theta_step_deg=reference,sources=plan,algorithm=_ANGULAR_CURVATURE,shared_angular_shear_deg_per_pixel=shear)
+    if settings is not None:shared=settings['curvature']
     shared=_checked_curvature(shared);plan={};report=_copy.deepcopy(dataset.report)
     for source in dataset.sources:
         channels={};override=dataset.curvature_overrides.get(source['sha256'])
@@ -4476,7 +4617,7 @@ def _aggregate_calculate(owner,dataset,settings,db_name=''):
 def _aggregate_calculate_individual(owner,dataset,settings,db_name=''):
     dataset.assert_unchanged()
     if not dataset.attestation:raise ValueError('Confirm and describe the common sample state.')
-    plan=_individual_curvature_plan(dataset,settings['curvature']);plan_sha=_hashlib.sha256(_json.dumps(plan,sort_keys=True,allow_nan=False).encode()).hexdigest()
+    plan=_individual_curvature_plan(dataset,settings);plan_sha=_hashlib.sha256(_json.dumps(plan,sort_keys=True,allow_nan=False).encode()).hexdigest()
     roi=owner._signal_detector_roi();shape=dataset.sources[0]['shape'];_validate_roi(roi,shape)
     bg=owner._background_detector_roi(roi,shape,strict=True) if settings['background'] else None
     if bg is not None and _rectangles_overlap(roi,bg):raise ValueError('Signal and background rectangles share detector pixels.')
@@ -4500,9 +4641,9 @@ def _aggregate_calculate_individual(owner,dataset,settings,db_name=''):
         used=np.full(n,bg is not None)&(q>settings['background_skip']);f=np.full(n,np.nan);full=np.zeros(n,bool);calc=np.zeros(n,bool);image=np.full(p.shape,np.nan);pixel_valid=np.zeros(p.shape,bool);blocks=[]
         for si,source in enumerate(dataset.sources):
             indices=np.array(sorted([j for j,v in enumerate(obs) if v[3]==si],key=lambda j:obs[j][4]),int)
-            kappa=plan['sources'][source['sha256']][pol]['native_curvature']
+            entry=plan['sources'][source['sha256']][pol];kappa=entry['native_curvature']
             if len(indices)>4096:raise ValueError(source['name']+': native individual covariance exceeds 4096 rows. Split the acquisition or use raw pooling with zero curvature.')
-            core=_aggregate_shear_core(p[indices],roi[2:4],None if bg is None else bg[2:4],e[indices],kappa,used[indices],theta_raw[indices],None if bp is None else bp[indices],area)
+            core=_aggregate_shear_core(p[indices],roi[2:4],None if bg is None else bg[2:4],e[indices],kappa,used[indices],theta_raw[indices],None if bp is None else bp[indices],area,angular_spec=entry.get('angular_curvature'))
             f[indices]=core['rate'];full[indices]=core['full_support'];calc[indices]=core['calculable'];image[indices]=core['count_image'];pixel_valid[indices]=core['validity'];blocks.append((indices,core))
         valid=full&calc&physical&np.isfinite(f)
         pooled=_individual_pool_math(f,e,gain,groups,valid,blocks,mon_poisson,refkeys,rr,rv,normalize)
@@ -4557,6 +4698,64 @@ class _IlluminationChoice(QtWidgets.QComboBox):
             super().wheelEvent(event)
         else:
             event.ignore()
+
+
+class _ManualChoice(QtWidgets.QComboBox):
+    """Scientific setting: only explicit selection, never a mouse-wheel change."""
+    def wheelEvent(self,event):
+        event.ignore()
+
+
+class _PrecisionLineEdit(QtWidgets.QLineEdit):
+    """A formatted view of a float; editing the text replaces the stored value."""
+    def __init__(self,*args):
+        super().__init__(*args)
+        self._exact=None;self._precision_tip=''
+        self.textChanged.connect(self._clear_exact)
+        self.textEdited.connect(self._clear_exact)
+
+    def _clear_exact(self,*args):
+        self._exact=None;self._refresh_precision_tooltip()
+
+    def setToolTip(self,text):
+        self._precision_tip=text;self._refresh_precision_tooltip()
+
+    def _refresh_precision_tooltip(self):
+        tip=getattr(self,'_precision_tip','')
+        if self._exact is not None:tip+=(('\n' if tip else '')+'Full stored value: '+repr(self._exact[1]))
+        super().setToolTip(tip)
+
+    def setText(self,text):
+        self._clear_exact()
+        super().setText(text)
+
+    def setExactValue(self,value,decimals):
+        value=float(value)
+        if not np.isfinite(value):raise ValueError('Nonfinite display value.')
+        with QtCore.QSignalBlocker(self):super().setText(format(value,f'.{decimals}f'))
+        self._exact=(self.text(),value);self._refresh_precision_tooltip()
+
+    def formatExactValue(self,decimals):
+        if self.text().strip():
+            try:self.setExactValue(self.exactValue(),decimals)
+            except ValueError:pass # leave invalid input visible for the usual validation
+
+    def exactValue(self):
+        value=self._exact[1] if self._exact is not None and self._exact[0]==self.text() else float(self.text())
+        if not np.isfinite(value):raise ValueError('Nonfinite input.')
+        return value
+
+
+def _advanced_curvature_panel(parent,form,rows,title='Advanced curvature settings'):
+    button=QtWidgets.QToolButton(parent);button.setText(title);button.setCheckable(True)
+    button.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon);button.setArrowType(QtCore.Qt.RightArrow)
+    panel=QtWidgets.QWidget(parent);inner=QtWidgets.QFormLayout(panel);inner.setContentsMargins(0,0,0,0)
+    inner.setRowWrapPolicy(QtWidgets.QFormLayout.WrapAllRows)
+    for label,widget in rows:inner.addRow(label,widget)
+    form.addRow(button);form.addRow(panel);panel.hide()
+    button.toggled.connect(panel.setVisible)
+    button.toggled.connect(lambda opened:button.setArrowType(QtCore.Qt.DownArrow if opened else QtCore.Qt.RightArrow))
+    return button,panel
 
 
 class GUI(Ui_MainWindow):
@@ -5076,7 +5275,7 @@ class GUI(Ui_MainWindow):
         self._last_sfm_roi_overlap_dialog=overlap;return False
 
     def _show_curvature_unsupported_cells_warning(self, curvature_info):
-        signature = (self.SFM_FILE, self.lineEdit_instrument_sampleCurvature.text(),
+        signature = (self.SFM_FILE, self.lineEdit_instrument_sampleCurvature.exactValue(),self.comboBox_curvature_convention.currentData(),self.lineEdit_curvature_reference.exactValue() if self.lineEdit_curvature_reference.text().strip() else None,self.lineEdit_curvature_gap.text(),
                      self.lineEdit_SFM_detectorImage_roiX_left.text(), self.lineEdit_SFM_detectorImage_roiX_right.text(),
                      self.lineEdit_SFM_detectorImage_roi_bkgX_right.text(), self.checkBox_reductions_subtractBkg.isChecked(),
                      self.lineEdit_reductions_subtractBkg_Skip.text())
@@ -5851,7 +6050,7 @@ class GUI(Ui_MainWindow):
 
     def f_button_reduceAll(self):
         text=self.lineEdit_instrument_sampleCurvature.text().strip()
-        try:value=float(text or '0')
+        try:value=self.lineEdit_instrument_sampleCurvature.exactValue() if text else 0.
         except ValueError:value=None
         if value is None or not np.isfinite(value) or value!=0:
             QtWidgets.QMessageBox.information(self,'Curvature in Reduce all',
@@ -6464,7 +6663,16 @@ class GUI(Ui_MainWindow):
             except Exception:
                 pass
 
+    def _draw_detector_pending(self):
+        if self._detector_drag_timer.isActive():self._detector_drag_timer.stop()
+        key=(self.SFM_FILE,self.comboBox_SFM_detectorImage_polarisation.currentText(),self.comboBox_SFM_detectorImage_incidentAngle.currentIndex())
+        if self._detector_last_drawn_frame==key:return
+        self._draw_detector_v141();self._sync_detector_profile_link();self._queue_detector_fit()
+
     def f_SFM_detectorImage_draw(self,*args):
+        if getattr(self,'_ui_v142_ready',False) and self.horizontalSlider_SFM_detectorImage_index.isSliderDown() and self.sender() is self.comboBox_SFM_detectorImage_incidentAngle:
+            if not self._detector_drag_timer.isActive():self._detector_drag_timer.start(25)
+            return
         result=self._draw_detector_v141(*args)
         if getattr(self,'_ui_v142_ready',False):self._sync_detector_profile_link();self._queue_detector_fit()
         return result
@@ -6592,6 +6800,7 @@ class GUI(Ui_MainWindow):
             if same:
                 actual=_numeric_fingerprint(result)
                 different=[key for key in ('data','covariance','channel_rows','raw_frames') if actual[key]!=expected['expected'][key]]
+                if expected['expected'].get('angular_curvature')!=actual.get('angular_curvature'):different.append('angular_curvature')
                 if _auto_beam_requested(settings) and actual.get('beam_geometry')!=expected['expected'].get('beam_geometry'):different.append('beam_geometry')
                 if different:raise ValueError('Reproduction verification failed for '+result['pol']+': '+', '.join(different)+'. The reader or numerical environment may be incompatible. No reproduced export was written.')
                 verified=True
@@ -6714,7 +6923,7 @@ class GUI(Ui_MainWindow):
         for result in results:
             meta=result['metadata']
             channels.append(dict(pol=result['pol'],export_metadata=result['export_metadata'],settings=_copy.deepcopy(meta['settings']),roi=list(meta['roi']),background_roi=meta.get('background_roi'),background_detector_roi=meta.get('background_detector_roi'),
-                nomad=meta.get('nomad'),direct_beam_references=_copy.deepcopy(meta.get('direct_beam_references',{})),expected=_numeric_fingerprint(result),footprint_assumptions=_footprint_parameters(meta['settings']),beam_geometry=meta.get('beam_geometry')))
+                nomad=meta.get('nomad'),direct_beam_references=_copy.deepcopy(meta.get('direct_beam_references',{})),expected=_numeric_fingerprint(result),footprint_assumptions=_footprint_parameters(meta['settings']),beam_geometry=meta.get('beam_geometry'),angular_curvature=meta.get('angular_curvature')))
         recipe=dict(schema=_SUMMARY_SCHEMA,schema_version=1,engine=_summary_engine_for_channels(channels),application_version=EH_VERSION,
             application_sha256=self._file_hash_cached(__file__),created=datetime.now().astimezone().isoformat(timespec='seconds'),
             source=dict(name=os.path.basename(results[0]['metadata']['source_file']),sha256=results[0]['metadata']['source_sha256']),channels=channels,
@@ -6723,7 +6932,7 @@ class GUI(Ui_MainWindow):
             row_policy='Channel rows are indexed after exclusion of unrecorded placeholders; raw-frame identities and numerical results are verified.',
             display=dict(pixel_angle_sign=-1,background_detector_roi=self._background_detector_roi(strict=False),renderer=self.comboBox_2D_renderer.currentText(),axes=self.comboBox_SFM_2Dmap_axes.currentText(),scale=self.comboBox_SFM_2Dmap_view_scale.currentText(),
                          colormap=self.comboBox_2D_colormap.currentText(),vmin=self.lineEdit_2D_vmin.text(),vmax=self.lineEdit_2D_vmax.text(),max_angular_bin=self.lineEdit_2D_gap.text(),detector_column_bin=int(self.comboBox_SFM_2Dmap_lowerNumberOfPointsBy.currentText()),
-                         polarization=self.comboBox_SFM_2Dmap_polarisation.currentText(),background_roi=[self.lineEdit_SFM_detectorImage_roi_bkgX_left.text(),self.lineEdit_SFM_detectorImage_roi_bkgX_right.text()],flip=self.checkBox_SFM_2Dmap_flip.isChecked(),background_follow_signal_height=self.checkBox_background_follow_signal_y.isChecked(),show_rois=self.checkBox_2D_rois.isChecked()))
+                         polarization=self.comboBox_SFM_2Dmap_polarisation.currentText(),background_roi=[self.lineEdit_SFM_detectorImage_roi_bkgX_left.text(),self.lineEdit_SFM_detectorImage_roi_bkgX_right.text()],flip=self.checkBox_SFM_2Dmap_flip.isChecked(),background_follow_signal_height=self.checkBox_background_follow_signal_y.isChecked(),show_rois=self.checkBox_2D_rois.isChecked(),show_map_background_roi=self.checkBox_2D_background_roi.isChecked(),show_detector_background_roi=self.checkBox_detector_background_roi.isChecked()))
         recipe=_portable_recipe(recipe)
         recipe['attribution']=_CREDIT
         recipe['recipe_sha256']=_recipe_checksum(recipe);_validate_recipe(recipe)
@@ -6737,7 +6946,8 @@ class GUI(Ui_MainWindow):
             lines += ['Component: '+result['pol'],'Output: '+os.path.basename(output),'Mode actually calculated: '+settings['mode'],
                 'Signal ROI [top,bottom,left,right): '+str(meta['roi']),'Background ROI [left,right): '+str(meta.get('background_roi')),
                 'Background detector ROI [top,bottom,left,right): '+str(meta.get('background_detector_roi')),
-                'Curvature actually applied (rad): '+str(settings['curvature']),
+                'Curvature input (rad, or direct deg/pixel): '+str(settings.get('curvature_shear_deg_per_pixel') if settings.get('curvature_convention')=='angular' else settings['curvature']),
+                'Angular correction: '+_json.dumps(meta.get('angular_curvature'),sort_keys=True),
                 'Exposure: '+settings['normalization']+(' / '+settings['monitor_channel'] if settings['normalization']=='monitor' else ''),
                 'Resolution width: '+settings['width_convention']+' in '+settings['coordinate'],
                 'Exported channel rows: '+_compact_index_ranges(np.flatnonzero(result['mask']).tolist()),
@@ -6881,7 +7091,9 @@ class GUI(Ui_MainWindow):
         l2 = number(self.lineEdit_instrument_distanceS2ToSample, 'S2 distance', nonnegative=True)
         if l1 <= l2:
             raise ValueError('Need S1-sample > S2-sample >= 0.')
-        curvature = number(self.lineEdit_instrument_sampleCurvature, 'Curvature') if single else 0.
+        value = self.lineEdit_instrument_sampleCurvature.exactValue() if single else 0.
+        convention=self.comboBox_curvature_convention.currentData() if single else 'radians'
+        curvature=value if convention=='radians' else 0.
         if abs(curvature) >= np.pi/2 - 1e-8:
             raise ValueError('Curvature must lie strictly inside +/-pi/2.')
         footprint = self.checkBox_reductions_overilluminationCorr.isChecked()
@@ -6923,6 +7135,18 @@ class GUI(Ui_MainWindow):
         for key, widget in [('s1_override', self.lineEdit_instrument_s1Override), ('s2_override', self.lineEdit_instrument_s2Override)]:
             s[key] = _positive_number(widget.text(), key) if widget.text().strip() else None
         s.update(self._read_footprint_settings())
+        if single:
+            ref=self.lineEdit_curvature_reference.text().strip()
+            gap=self.lineEdit_curvature_gap.text().strip()
+            context=getattr(self,'_loaded_recipe',None)
+            recorded=(context['recipe']['channels'][0]['settings'] if context else getattr(self,'_aggregate_recorded_settings',None))
+            legacy=recorded is not None and 'curvature_algorithm' not in recorded and convention=='radians' and not ref and not gap and curvature==recorded['curvature']
+            if not legacy and (value!=0 or convention=='angular' or ref or gap or (recorded and 'curvature_algorithm' in recorded) or (getattr(self,'_is_aggregate_window',False) and getattr(self,'comboBox_aggregate_curvature',None) is not None and self.comboBox_aggregate_curvature.currentIndex()==1)):
+                s.update(curvature_algorithm=_ANGULAR_CURVATURE,curvature_convention=convention,
+                    curvature_shear_deg_per_pixel=value if convention=='angular' else None,
+                    curvature_reference_step_deg=self.lineEdit_curvature_reference.exactValue() if ref else None,
+                    curvature_max_gap_deg=float(gap) if gap else None)
+                _validate_curvature_settings(s)
         return s
 
     def _channel_series_v120(self, resolver, pol, n, settings):
@@ -6970,6 +7194,7 @@ class GUI(Ui_MainWindow):
         if not self._configure_nomad_file(path):
             raise ValueError('Detector/spin unpacking was cancelled.')
         results = []
+        shared_reference=settings.get('curvature_reference_step_deg')
         with _open_scan(path, 'r') as f:
             if f.attrs.get('pysared_derived_aggregate',False):raise ValueError('Use the aggregation window and its complete summary for derived combined data.')
             resolver = H5Resolver(f[list(f.keys())[0]])
@@ -7007,6 +7232,9 @@ class GUI(Ui_MainWindow):
                 if bg_rect is not None and tuple(bg_rect[:2])!=(yt,yb):
                     bg_projection=self._project_vertical_window(stack,path,pol,*bg_rect[:2])
                 theta_raw, tth, s1, s2, exposure = self._channel_series(resolver, pol, n, settings)
+                if settings.get('curvature_algorithm')==_ANGULAR_CURVATURE and shared_reference is None:
+                    shared_reference=_reference_angle_step(theta_raw)
+                spec_settings=dict(settings,curvature_reference_step_deg=shared_reference) if settings.get('curvature_algorithm')==_ANGULAR_CURVATURE else settings
                 theta = theta_raw-settings['offset']
                 if np.any(np.abs(theta) >= 90):
                     raise ValueError('Effective incidence angles must lie strictly inside +/-90 degrees.')
@@ -7014,7 +7242,8 @@ class GUI(Ui_MainWindow):
                 bg_used = np.full(n, bool(settings['background'])) & (q > settings['background_skip'])
                 core = _reduce_count_profiles(projection, (sl, sr), background, exposure,
                     settings['normalization'] == 'monitor', settings['curvature'], bg_used, theta_raw,
-                    background_projection=bg_projection, background_area_scale=bg_area_scale,allow_column_overlap=bg_projection is not None)
+                    background_projection=bg_projection, background_area_scale=bg_area_scale,allow_column_overlap=bg_projection is not None,
+                    angular_spec=_angular_curvature_spec(spec_settings,theta_raw,_nomad_curvature_breaks(resolver,pol)))
                 footprint = np.ones(n)
                 beam_geometry=_beam_geometry_from_resolver(resolver,pol,n,settings,s1,s2)
                 predicted_footprint=_footprint_predictions(theta,s1,s2,settings,beam_geometry)
@@ -7055,7 +7284,7 @@ class GUI(Ui_MainWindow):
                     application_sha256=self._file_hash_cached(__file__), pol=pol, settings=dict(settings),
                     roi=list(roi), background_roi=None if background is None else list(background),
                     background_detector_roi=None if bg_rect is None else list(bg_rect),
-                    background_area_scale=core['background_scale'], reference_detector_column=core['reference_x'],
+                    background_area_scale=core['background_scale'], reference_detector_column=core['reference_x'], angular_curvature=core['angular_curvature'],
                     exported_original_indices=np.flatnonzero(mask).tolist(), partial_original_indices=np.flatnonzero(~core['full_support']).tolist(),
                     required_unsupported_original_indices=np.flatnonzero(~core['calculable']).tolist(),
                     calculated_partial_policy='supported cells only, without peak-width rescaling',
@@ -7222,7 +7451,14 @@ class GUI(Ui_MainWindow):
         bg=self._background_detector_roi(roi,strict=settings['background'])
         need=not results or os.path.abspath(results[0]['metadata']['source_file'])!=os.path.abspath(selected) or _normal_settings(results[0]['metadata']['settings'])!=_normal_settings(settings) or results[0]['metadata']['roi']!=roi or (settings['background'] and _recipe_background_rect(results[0]['metadata'])!=bg)
         if need:self.f_SFM_reflectivityPreview_load();results=self._sfm_results
-        if not self._sfm_valid or not results:return None
+        if not self._sfm_valid or not results:
+            if not _curvature_active(settings) or getattr(self,'_is_aggregate_window',False):return None
+            reason=self.statusbar.currentMessage()
+            fallback={k:v for k,v in settings.items() if not k.startswith('curvature_')};fallback['curvature']=0.
+            try:results=self._compute_scan_reduction(selected,fallback,True,self.SFM_DB_FILE)
+            except Exception:return None
+            for result in results:result['map_uncorrected_fallback']=True
+            self.statusbar.showMessage('Uncorrected map only; corrected export blocked. '+reason)
         pol=self.comboBox_SFM_2Dmap_polarisation.currentText();return next((r for r in results if r['pol']==pol),results[0])
 
     def _full_map_data(self,result,settings):
@@ -7234,8 +7470,8 @@ class GUI(Ui_MainWindow):
     def _map_roi_windows(self,result):
         signal=result['metadata']['roi'];bg=_recipe_background_rect(result['metadata'])
         if bg is None:bg=self._background_detector_roi(signal,strict=False)
-        windows=[('Signal ROI',signal[2:],'#00bfff','-')]
-        if bg is not None:
+        windows=[('Signal ROI',signal[2:],'#00bfff','-')] if self.checkBox_2D_rois.isChecked() else []
+        if bg is not None and self.checkBox_2D_background_roi.isChecked():
             name='Background ROI'+('' if result['metadata']['settings']['background'] else ' (not applied)')
             if bg[:2]!=signal[:2]:name+=f' [detector rows {bg[0]}:{bg[1]}]'
             windows.append((name,bg[2:],'#ef75ae','--'))
@@ -7264,7 +7500,7 @@ class GUI(Ui_MainWindow):
         return curves
 
     def _draw_legacy_rois(self,result,settings):
-        if not self.checkBox_2D_rois.isChecked():return
+        if not (self.checkBox_2D_rois.isChecked() or self.checkBox_2D_background_roi.isChecked()):return
         mode=self.comboBox_SFM_2Dmap_axes.currentText();target=self.graphicsView_SFM_2Dmap_Qxz_theta.getViewBox() if mode in ('Qx vs. Qz','Pixel vs. Theta') else self.graphicsView_SFM_2Dmap.getView()
         for name,bounds,color,style in self._map_roi_windows(result):
             for x,y in self._roi_curves(result,settings,mode,bounds,getattr(self,'_legacy_theta_geometry',None) if mode=='Pixel vs. Theta' else None):
@@ -7376,12 +7612,16 @@ class GUI(Ui_MainWindow):
         fig=self._mesh_canvas.figure;fig.clear();ax=fig.add_subplot(111)
         norm=_LogNorm(lo,hi) if log else _Normalize(lo,hi)
         artist=ax.pcolormesh(geometry['x'],geometry['y'],np.ma.array(values,mask=~visible),shading='flat',cmap=self.comboBox_2D_colormap.currentText(),norm=norm,rasterized=True)
-        fig.colorbar(artist,ax=ax,label='Mean counts per detector column' if step>1 else 'Counts')
+        cbar=fig.colorbar(artist,ax=ax,label='Mean counts per detector column' if step>1 else 'Counts')
+        self._mesh_color_drag=None
+        color_handles=(cbar.ax.axhline(lo,color='white',linewidth=3,clip_on=False,zorder=10),cbar.ax.axhline(hi,color='white',linewidth=3,clip_on=False,zorder=10))
+        for handle in color_handles:handle.set_path_effects([_path_effects.Stroke(linewidth=5,foreground='black'),_path_effects.Normal()])
+        cbar.ax.set_navigate(False)
         if mode=='Pixel vs. Point':ax.set_xlabel('Detector column');ax.set_ylabel('Scan row')
         elif mode=='Pixel vs. Theta':ax.set_xlabel('Detector column');ax.set_ylabel('Sample theta (degrees, after offset)')
         elif mode=='Alpha_i vs. Alpha_f':ax.set_xlabel('Incident angle (degrees)');ax.set_ylabel('Exit angle (degrees)')
         else:ax.set_xlabel('Qx (Angstrom$^{-1}$)');ax.set_ylabel('Qz (Angstrom$^{-1}$)')
-        if self.checkBox_2D_rois.isChecked():
+        if self.checkBox_2D_rois.isChecked() or self.checkBox_2D_background_roi.isChecked():
             handles=[]
             for name,bounds,color,style in self._map_roi_windows(result):
                 for x,y in self._roi_curves(result,settings,mode,bounds,geometry):
@@ -7391,12 +7631,13 @@ class GUI(Ui_MainWindow):
             ax.legend(handles=handles,loc='best',fontsize=8)
         full_limits=(ax.get_xlim(),ax.get_ylim())
         if limits:ax.set_xlim(limits[0]);ax.set_ylim(limits[1])
+        if result.get('map_uncorrected_fallback'):ax.set_title('UNCORRECTED — requested correction unavailable')
         fig.tight_layout();self._2d_display_stack.setCurrentWidget(self._mesh_frame)
         # Use actual quad containment, not nearest-value guesses across gaps.
         indices=np.flatnonzero(geometry['support'].reshape(-1));xx=geometry['quad_x'].reshape(-1,4);yy=geometry['quad_y'].reshape(-1,4)
         scale=np.array([max(float(np.ptp(geometry['x'])),1e-30),max(float(np.ptp(geometry['y'])),1e-30)])
         centers=np.c_[xx[indices].mean(axis=1),yy[indices].mean(axis=1)]/scale
-        self._mesh_state=dict(geometry=geometry,result=result,signature=signature,axes=ax,artist=artist,indices=indices,scale=scale,tree=_cKDTree(centers),log=log,
+        self._mesh_state=dict(geometry=geometry,result=result,signature=signature,axes=ax,artist=artist,colorbar=cbar,color_handles=color_handles,indices=indices,scale=scale,tree=_cKDTree(centers),log=log,
                               full_limits=full_limits,bounds=(xx[indices].min(axis=1),xx[indices].max(axis=1),yy[indices].min(axis=1),yy[indices].max(axis=1)))
         self._mesh_toolbar.update();self._mesh_toolbar.push_current()
         if 'pan' in str(self._mesh_toolbar.mode).lower():ax.set_navigate_mode('PAN')
@@ -7587,11 +7828,13 @@ class GUI(Ui_MainWindow):
             self._set_background_rectangle(bg);self._background_manual=True;self._background_height_changed(redraw=False)
 
     def _snapshot_recipe_ui(self):
-        snapshot=self._snapshot_ui_v140();snapshot['v141_roi_state']=(self._background_manual,_copy.deepcopy(self._background_by_file),_copy.deepcopy(self._locked_background),self._roi_file_key,_copy.deepcopy(self._last_valid_roi_state))
+        snapshot=self._snapshot_ui_v140();snapshot['curvature_roundtrip']=getattr(self,'_curvature_roundtrip',None);snapshot['v141_roi_state']=(self._background_manual,_copy.deepcopy(self._background_by_file),_copy.deepcopy(self._locked_background),self._roi_file_key,_copy.deepcopy(self._last_valid_roi_state))
         return snapshot
 
     def _restore_recipe_ui(self,snapshot):
+        self._curvature_roundtrip=snapshot.get('curvature_roundtrip')
         self._restore_ui_v140(snapshot)
+        self._update_curvature_labels()
         if 'v141_roi_state' in snapshot:self._background_manual,self._background_by_file,self._locked_background,self._roi_file_key,self._last_valid_roi_state=snapshot['v141_roi_state']
         self._background_height_changed(redraw=False)
 
@@ -7630,16 +7873,18 @@ class GUI(Ui_MainWindow):
         self.comboBox_2D_renderer=QtWidgets.QComboBox(self.tab_2Dmap)
         self.comboBox_2D_renderer.addItems(['Existing view','Mesh (pcolormesh)'])
         self.comboBox_2D_colormap=QtWidgets.QComboBox(self.tab_2Dmap)
-        self.comboBox_2D_colormap.addItems(['viridis','cividis','magma','inferno','plasma','gray'])
+        self.comboBox_2D_colormap.addItems(['viridis','cividis','magma','inferno','plasma','gray']);self.comboBox_2D_colormap.setCurrentText('inferno')
         self.lineEdit_2D_vmin=QtWidgets.QLineEdit(self.tab_2Dmap);self.lineEdit_2D_vmin.setPlaceholderText('auto')
         self.lineEdit_2D_vmax=QtWidgets.QLineEdit(self.tab_2Dmap);self.lineEdit_2D_vmax.setPlaceholderText('auto')
         self.lineEdit_2D_gap=QtWidgets.QLineEdit(self.tab_2Dmap);self.lineEdit_2D_gap.setPlaceholderText('midpoint bins')
         self.lineEdit_2D_gap.setToolTip('Optional maximum angular display-bin width in degrees. Wider separations leave blank gaps. This is a display convention, not instrumental resolution.')
         for edit in (self.lineEdit_2D_vmin,self.lineEdit_2D_vmax,self.lineEdit_2D_gap):edit.setMaximumWidth(110)
         self.checkBox_2D_rois=QtWidgets.QCheckBox('Show ROIs',self.tab_2Dmap);self.checkBox_2D_rois.setChecked(True)
-        self.checkBox_2D_rois.setToolTip('Signal: solid cyan. Background: dashed pink. An unused background window is identified as not applied in the mesh legend.')
+        self.checkBox_2D_rois.setText('Signal ROI');self.checkBox_2D_rois.setToolTip('Show the signal outline.')
+        self.checkBox_2D_background_roi=QtWidgets.QCheckBox('Background ROI',self.tab_2Dmap)
+        self.checkBox_2D_background_roi.setToolTip('Show background outline only; does not control background subtraction.')
         self.pushButton_2D_auto=QtWidgets.QPushButton('Auto colours',self.tab_2Dmap)
-        row=self._wrap_controls_row(self.tab_2Dmap,[QtWidgets.QLabel('Display'),self.comboBox_2D_renderer,QtWidgets.QLabel('Colour map'),self.comboBox_2D_colormap,'stretch',self.checkBox_2D_rois])
+        row=self._wrap_controls_row(self.tab_2Dmap,[QtWidgets.QLabel('Display'),self.comboBox_2D_renderer,QtWidgets.QLabel('Colour map'),self.comboBox_2D_colormap,'stretch',self.checkBox_2D_rois,self.checkBox_2D_background_roi])
         row2=self._wrap_controls_row(self.tab_2Dmap,[QtWidgets.QLabel('Colour limits'),self.lineEdit_2D_vmin,self.lineEdit_2D_vmax,self.pushButton_2D_auto,QtWidgets.QLabel('Max. angle bin (deg)'),self.lineEdit_2D_gap,'stretch'])
         self.tab_2Dmap.layout().insertWidget(2,row);self.tab_2Dmap.layout().insertWidget(3,row2)
         self._mesh_frame=QtWidgets.QWidget(self._2d_display_container)
@@ -7652,7 +7897,7 @@ class GUI(Ui_MainWindow):
         self._mesh_canvas.mpl_connect('motion_notify_event',self._mesh_cursor_event)
         for combo in (self.comboBox_2D_renderer,self.comboBox_2D_colormap):combo.currentIndexChanged.connect(self.f_SFM_2Dmap_draw)
         for edit in (self.lineEdit_2D_vmin,self.lineEdit_2D_vmax,self.lineEdit_2D_gap):edit.editingFinished.connect(self.f_SFM_2Dmap_draw)
-        self.checkBox_2D_rois.toggled.connect(self.f_SFM_2Dmap_draw)
+        self.checkBox_2D_rois.toggled.connect(self.f_SFM_2Dmap_draw);self.checkBox_2D_background_roi.toggled.connect(self.f_SFM_2Dmap_draw)
         self.pushButton_2D_auto.clicked.connect(self._mesh_auto_colours)
         self.pushButton_importSummary=QtWidgets.QPushButton('Load reduction summary',self.tab_exportOptions)
         self.pushButton_forgetSummary=QtWidgets.QPushButton('Forget loaded summary',self.tab_exportOptions);self.pushButton_forgetSummary.setVisible(False)
@@ -7889,6 +8134,35 @@ class GUI(Ui_MainWindow):
             ax.set_xlim(x+(xlim[0]-x)*factor,x+(xlim[1]-x)*factor);ax.set_ylim(y+(ylim[0]-y)*factor,y+(ylim[1]-y)*factor)
         self._mesh_sync_scrollbars();self._mesh_canvas.draw_idle()
 
+    def _mesh_color_press(self,event):
+        state=self._mesh_state
+        if not state or event.button!=1 or event.inaxes is not state['colorbar'].ax:return
+        bbox=state['colorbar'].ax.bbox
+        endpoint=0 if event.y<(bbox.y0+bbox.y1)/2 else 1
+        self._mesh_color_drag=(state,endpoint,float(event.y),float(bbox.height),tuple(state['artist'].get_clim()))
+
+    def _mesh_color_motion(self,event):
+        drag=getattr(self,'_mesh_color_drag',None)
+        if not drag or event.y is None:return
+        state,endpoint,y0,height,original=drag
+        if state is not self._mesh_state:return
+        if state['log']:lo,hi=np.log(original)
+        else:lo,hi=original
+        span=hi-lo;delta=(float(event.y)-y0)/max(height,1.)*span
+        if endpoint==0:lo=min(lo+delta,hi-span*1e-6)
+        else:hi=max(hi+delta,lo+span*1e-6)
+        if state['log']:
+            with np.errstate(over='ignore',under='ignore'):lo,hi=np.exp([lo,hi])
+        if not np.isfinite([lo,hi]).all() or hi<=lo or (state['log'] and lo<=0):return
+        state['artist'].set_clim(float(lo),float(hi))
+        for handle,v in zip(state['color_handles'],(lo,hi)):handle.set_ydata([v,v])
+        for edit,v in zip((self.lineEdit_2D_vmin,self.lineEdit_2D_vmax),(lo,hi)):
+            with QtCore.QSignalBlocker(edit):edit.setText(format(float(v),'.12g'))
+        self._mesh_canvas.draw_idle()
+
+    def _mesh_color_release(self,event):
+        self._mesh_color_drag=None
+
     def _mesh_press_event(self,event):
         state=self._mesh_state
         if not state or event.inaxes is not state['axes']:return
@@ -7933,7 +8207,14 @@ class GUI(Ui_MainWindow):
 
     def _apply_recipe_widgets_v140(self,channel):
         settings=channel['settings'];lines,checks=self._recipe_widget_map()
+        self.comboBox_curvature_convention.setCurrentIndex(self.comboBox_curvature_convention.findData(settings.get('curvature_convention','radians')))
+        for widget,key in ((self.lineEdit_curvature_reference,'curvature_reference_step_deg'),(self.lineEdit_curvature_gap,'curvature_max_gap_deg')):
+            widget.setText('' if settings.get(key) is None else str(settings[key]))
         for key,name in lines.items():getattr(self,name).setText('' if settings.get(key) is None else str(settings[key]))
+        self._curvature_roundtrip=None
+        if settings.get('curvature_reference_step_deg') is not None:self.lineEdit_curvature_reference.setExactValue(settings['curvature_reference_step_deg'],3)
+        self.lineEdit_instrument_sampleCurvature.setExactValue(settings['curvature_shear_deg_per_pixel'] if settings.get('curvature_convention')=='angular' else settings['curvature'],6)
+        self._update_curvature_labels()
         for key,name in checks.items():getattr(self,name).setChecked(settings[key])
         self.checkBox_reductions_divideByMonitorOrTime.setChecked(settings['normalization']!='none')
         self.comboBox_reductions_divideByMonitorOrTime.setCurrentText(settings['normalization'] if settings['normalization']!='none' else 'monitor')
@@ -7958,7 +8239,8 @@ class GUI(Ui_MainWindow):
     def _snapshot_ui_v140(self):
         controls=[]
         for widget in self.findChildren(QtWidgets.QLineEdit)+self.findChildren(QtWidgets.QCheckBox)+self.findChildren(QtWidgets.QComboBox):
-            if isinstance(widget,QtWidgets.QLineEdit):value=('line',widget.text())
+            if isinstance(widget,_PrecisionLineEdit):value=('exactline',widget.text(),widget._exact)
+            elif isinstance(widget,QtWidgets.QLineEdit):value=('line',widget.text())
             elif isinstance(widget,QtWidgets.QCheckBox):value=('check',widget.isChecked())
             else:value=('combo',[widget.itemText(i) for i in range(widget.count())],widget.currentIndex())
             controls.append((widget,value))
@@ -7973,7 +8255,8 @@ class GUI(Ui_MainWindow):
             for i,row in enumerate(rows):
                 for j,value in enumerate(row):table.setItem(i,j,QtWidgets.QTableWidgetItem(value))
         for widget,value in snapshot['controls']:
-            if value[0]=='line':widget.setText(value[1])
+            if value[0]=='exactline':widget.setText(value[1]);widget._exact=value[2];widget._refresh_precision_tooltip()
+            elif value[0]=='line':widget.setText(value[1])
             elif value[0]=='check':widget.setChecked(value[1])
             else:
                 # Only scan/reference/polarization lists are dynamic. Keep item data
@@ -8026,6 +8309,7 @@ class GUI(Ui_MainWindow):
                     if isinstance(value,str):widget.setText(value)
             if isinstance(view.get('flip'),bool):self.checkBox_SFM_2Dmap_flip.setChecked(view['flip'])
             if isinstance(view.get('show_rois'),bool):self.checkBox_2D_rois.setChecked(view['show_rois'])
+            self.checkBox_2D_background_roi.setChecked(bool(view.get('show_map_background_roi',False)));self.checkBox_detector_background_roi.setChecked(bool(view.get('show_detector_background_roi',False)))
             self.lineEdit_saveAt.setText(os.path.join(os.path.dirname(os.path.abspath(summary_file)),'reproduced'))
             del blockers
             self._sync_normalization_controls();self.f_sampleGeometry_ui_update();self._fit_workspace_minimum()
@@ -8065,10 +8349,12 @@ class GUI(Ui_MainWindow):
         self.checkBox_background_follow_signal_y=QtWidgets.QCheckBox('Same detector rows as signal',self.tab_SFM_detectorImage);self.checkBox_background_follow_signal_y.setChecked(True)
         self.checkBox_background_follow_signal_y.toggled.connect(self._background_height_changed)
         self.pushButton_suggestBackground=QtWidgets.QPushButton('Suggest background (30 px gap)',self.tab_SFM_detectorImage);self.pushButton_suggestBackground.clicked.connect(self._suggest_background_ui)
-        self.checkBox_detector_rois=QtWidgets.QCheckBox('Show ROIs',self.tab_SFM_detectorImage);self.checkBox_detector_rois.setChecked(True);self.checkBox_detector_rois.toggled.connect(self.f_SFM_detectorImage_draw)
+        self.checkBox_detector_rois=QtWidgets.QCheckBox('Signal ROI',self.tab_SFM_detectorImage);self.checkBox_detector_rois.setChecked(True);self.checkBox_detector_rois.toggled.connect(self.f_SFM_detectorImage_draw)
+        self.checkBox_detector_background_roi=QtWidgets.QCheckBox('Background ROI',self.tab_SFM_detectorImage);self.checkBox_detector_background_roi.toggled.connect(self.f_SFM_detectorImage_draw)
+        self.checkBox_detector_background_roi.setToolTip('Visualization only; background subtraction has its own control.')
         self.pushButton_detector_reset=QtWidgets.QPushButton('Reset view',self.tab_SFM_detectorImage);self.pushButton_detector_reset.clicked.connect(self._reset_detector_view)
         row=self._wrap_controls_row(self.tab_SFM_detectorImage,[QtWidgets.QLabel('Background rows: top'),self.lineEdit_SFM_detectorImage_roi_bkgY_top,QtWidgets.QLabel('bottom'),self.lineEdit_SFM_detectorImage_roi_bkgY_bottom,self.checkBox_background_follow_signal_y,'stretch'])
-        row2=self._wrap_controls_row(self.tab_SFM_detectorImage,[self.pushButton_suggestBackground,self.checkBox_detector_rois,'stretch',self.pushButton_detector_reset])
+        row2=self._wrap_controls_row(self.tab_SFM_detectorImage,[self.pushButton_suggestBackground,self.checkBox_detector_rois,self.checkBox_detector_background_roi,'stretch',self.pushButton_detector_reset])
         self.tab_SFM_detectorImage.layout().addWidget(row);self.tab_SFM_detectorImage.layout().addWidget(row2)
         self.label_background_status=QtWidgets.QLabel('Background bounds are editable. Right and bottom bounds are excluded.',self.tab_SFM_detectorImage);self.label_background_status.setWordWrap(True);self.tab_SFM_detectorImage.layout().addWidget(self.label_background_status)
         self.comboBox_SFM_2Dmap_axes.addItem('Pixel vs. Theta')
@@ -8084,6 +8370,9 @@ class GUI(Ui_MainWindow):
         self._mesh_canvas.mpl_connect('button_press_event',self._mesh_press_event)
         self._mesh_canvas.mpl_connect('button_release_event',self._mesh_release_event)
         self._mesh_canvas.mpl_connect('motion_notify_event',self._mesh_drag_event)
+        self._mesh_canvas.mpl_connect('button_press_event',self._mesh_color_press)
+        self._mesh_canvas.mpl_connect('motion_notify_event',self._mesh_color_motion)
+        self._mesh_canvas.mpl_connect('button_release_event',self._mesh_color_release)
         self._mesh_scroll_h=QtWidgets.QScrollBar(QtCore.Qt.Horizontal,self._mesh_frame);self._mesh_scroll_v=QtWidgets.QScrollBar(QtCore.Qt.Vertical,self._mesh_frame)
         host=QtWidgets.QWidget(self._mesh_frame);grid=QtWidgets.QGridLayout(host);grid.setContentsMargins(0,0,0,0)
         self._mesh_frame.layout().removeWidget(self._mesh_canvas);grid.addWidget(self._mesh_canvas,0,0);grid.addWidget(self._mesh_scroll_v,0,1);grid.addWidget(self._mesh_scroll_h,1,0)
@@ -8140,9 +8429,19 @@ class GUI(Ui_MainWindow):
             self._clear_map_scene()
             if mesh:
                 if fresh:self._mesh_state=None
+                nonmonotone=len(result['theta'])>1 and not (np.all(np.diff(result['theta'])>0) or np.all(np.diff(result['theta'])<0))
+                if mode!='Pixel vs. Point' and nonmonotone:
+                    with QtCore.QSignalBlocker(self.comboBox_SFM_2Dmap_axes):self.comboBox_SFM_2Dmap_axes.setCurrentText('Pixel vs. Point')
+                    mode='Pixel vs. Point';self.statusbar.showMessage('Repeated/reversed angles: showing the scan-row mesh; corrected numerical outputs retain the original angles.')
                 self._draw_mesh_map(result,settings)
             else:
                 self._mesh_state=None;self._draw_existing_map(result,settings);self._draw_legacy_rois(result,settings)
+            if result.get('map_uncorrected_fallback') and not mesh:
+                target=self.graphicsView_SFM_2Dmap_Qxz_theta if mode=='Qx vs. Qz' else self.graphicsView_SFM_2Dmap.getView()
+                target.setTitle('UNCORRECTED — requested correction unavailable')
+            elif not mesh:
+                target=self.graphicsView_SFM_2Dmap_Qxz_theta if mode=='Qx vs. Qz' else self.graphicsView_SFM_2Dmap.getView()
+                target.setTitle('')
             self._sfm_map_last=self._full_map_data(result,settings);self._map_view_signature=signature
             if fresh:self._fit_current_map()
             self._map_reset_requested=False
@@ -8190,8 +8489,11 @@ class GUI(Ui_MainWindow):
                 image=np.asarray(stack[idx],float);self._current_detector_shape=image.shape
                 signal=self._signal_detector_roi();_validate_roi(signal,image.shape);bg=self._background_detector_roi(signal,image.shape)
                 theta,_,s1,s2,_=self._channel_series(resolver,pol,len(stack),dict(self._read_reduction_settings(True),normalization='none'))
-                with QtCore.QSignalBlocker(self.comboBox_SFM_detectorImage_incidentAngle):
-                    self.comboBox_SFM_detectorImage_incidentAngle.clear();self.comboBox_SFM_detectorImage_incidentAngle.addItems([str(round(float(t),3)) for t in theta]);self.comboBox_SFM_detectorImage_incidentAngle.setCurrentIndex(idx)
+                angle_key=(os.path.abspath(self.SFM_FILE),pol,tuple(theta))
+                if self._detector_last_angle_key!=angle_key or self.comboBox_SFM_detectorImage_incidentAngle.count()!=len(theta):
+                    with QtCore.QSignalBlocker(self.comboBox_SFM_detectorImage_incidentAngle):
+                        self.comboBox_SFM_detectorImage_incidentAngle.clear();self.comboBox_SFM_detectorImage_incidentAngle.addItems([format(float(t),'.10g') for t in theta]);self.comboBox_SFM_detectorImage_incidentAngle.setCurrentIndex(idx)
+                    self._detector_last_angle_key=angle_key
                 with QtCore.QSignalBlocker(self.horizontalSlider_SFM_detectorImage_index):self.horizontalSlider_SFM_detectorImage_index.setRange(0,max(0,len(theta)-1));self.horizontalSlider_SFM_detectorImage_index.setValue(idx)
                 self.th_current=self.comboBox_SFM_detectorImage_incidentAngle.currentText()
                 mon,times=resolver.monitor_and_time(pol if len(resolver.pol_list())>1 else None)
@@ -8204,19 +8506,19 @@ class GUI(Ui_MainWindow):
             self.graphicsView_SFM_detectorImage.getImageItem().setRect(QtCore.QRectF(0,0,image.shape[1],image.shape[0]))
             colors=np.array([[0,0,0,255],[255,255,255,255],[255,255,255,255]],np.ubyte) if self.comboBox_SFM_detectorImage_colorScheme.currentText()=='White / Black' else np.array([[0,0,255,255],[255,0,0,255],[0,255,0,255]],np.ubyte)
             self.graphicsView_SFM_detectorImage.setColorMap(pg.ColorMap(np.array([0.,.1,1.]),colors))
-            if self.checkBox_detector_rois.isChecked():
+            if self.checkBox_detector_rois.isChecked() or self.checkBox_detector_background_roi.isChecked():
                 for name,rect,color,dashed in [('Signal ROI',signal,'#00bfff',False),('Background ROI',bg,'#ef75ae',True)]:
-                    if rect is None:continue
+                    if rect is None or (dashed and not self.checkBox_detector_background_roi.isChecked()) or (not dashed and not self.checkBox_detector_rois.isChecked()):continue
                     t,b,l,r=rect;item=pg.PlotCurveItem([l,r,r,l,l],[t,t,b,b,t],pen=pg.mkPen(color,width=1.5,style=QtCore.Qt.DashLine if dashed else QtCore.Qt.SolidLine))
                     self.graphicsView_SFM_detectorImage.addItem(item)
                     if dashed:self.roi_draw_bkg=item
                     else:self.roi_draw=item
             profile=image[signal[0]:signal[1]].sum(axis=0);self.graphicsView_SFM_detectorImage_roi.clear();self.graphicsView_SFM_detectorImage_roi.plot(np.arange(len(profile)),profile,pen=pg.mkPen('k',width=1.5))
-            for col in signal[2:]:self.graphicsView_SFM_detectorImage_roi.addItem(pg.InfiniteLine(pos=col,angle=90,pen=pg.mkPen('#00bfff')))
-            if bg is not None:
+            for col in (signal[2:] if self.checkBox_detector_rois.isChecked() else []):self.graphicsView_SFM_detectorImage_roi.addItem(pg.InfiniteLine(pos=col,angle=90,pen=pg.mkPen('#00bfff')))
+            if bg is not None and self.checkBox_detector_background_roi.isChecked():
                 for col in bg[2:]:self.graphicsView_SFM_detectorImage_roi.addItem(pg.InfiniteLine(pos=col,angle=90,pen=pg.mkPen('#ef75ae',style=QtCore.Qt.DashLine)))
             if fresh:self._reset_detector_view()
-            self._detector_view_signature=signature
+            self._detector_view_signature=signature;self._detector_last_drawn_frame=(self.SFM_FILE,pol,idx)
             sender=self.sender()
             if sender is not None and sender.objectName()=='pushButton_SFM_detectorImage_showIntegratedRoi':
                 self.graphicsView_SFM_detectorImage_roi.setVisible(bool(self.trigger_showDetInt));self.trigger_showDetInt=not self.trigger_showDetInt
@@ -8263,6 +8565,22 @@ class GUI(Ui_MainWindow):
     def _setup_v142_ui(self):
         self._ui_v142_ready=False;self._detector_fit_pending=False
         self._setup_v141_ui()
+        self.comboBox_curvature_convention=_ManualChoice(self.tab_instrumentSettings)
+        self.comboBox_curvature_convention.addItem('Curvature (rad; existing convention)','radians')
+        self.comboBox_curvature_convention.addItem('Angular shear (degrees/pixel)','angular')
+        self.lineEdit_curvature_reference=_PrecisionLineEdit();self.lineEdit_curvature_reference.setPlaceholderText('Auto (median increment)');self.lineEdit_curvature_reference.setToolTip('First usable channel: signed median nonzero increment; exactly regular scans use their native step. Optional signed override. No resampling of the angle grid.')
+        self.lineEdit_curvature_gap=QtWidgets.QLineEdit();self.lineEdit_curvature_gap.setPlaceholderText('Optional; degrees');self.lineEdit_curvature_gap.setToolTip('Do not interpolate across larger adjacent angular intervals. Blank permits recorded intervals; repeats, reversals and known missing frames still split runs.')
+        form=self.tab_instrumentSettings.layout()
+        form.addRow('Curvature convention',self.comboBox_curvature_convention)
+        self.button_curvature_advanced,self.panel_curvature_advanced=_advanced_curvature_panel(self.tab_instrumentSettings,form,[(
+            'Reference step (signed deg)',self.lineEdit_curvature_reference),('Maximum interpolation gap (deg)',self.lineEdit_curvature_gap)])
+        self._curvature_previous_convention='radians';self._curvature_roundtrip=None
+        self.lineEdit_instrument_sampleCurvature.setToolTip('A converted value is displayed to six decimals. Calculations and summaries retain the full float; editing replaces it.')
+        for edit in (self.lineEdit_curvature_reference,self.lineEdit_curvature_gap):edit.textChanged.connect(self._update_curvature_advanced_indicator)
+        self.comboBox_curvature_convention.currentIndexChanged.connect(self._curvature_convention_changed)
+        self.lineEdit_curvature_reference.editingFinished.connect(lambda:self.lineEdit_curvature_reference.formatExactValue(3))
+        for edit in (self.lineEdit_curvature_reference,self.lineEdit_curvature_gap):edit.editingFinished.connect(self._curvature_controls_changed)
+        self._update_curvature_labels()
         # Keep hidden storage for authenticated older recipes. Ordinary
         # reductions always read recorded slit arrays and the fixed profile.
         form=self.tab_instrumentSettings.layout()
@@ -8282,8 +8600,71 @@ class GUI(Ui_MainWindow):
         self.graphicsView_SFM_detectorImage.installEventFilter(self._detector_fit_filter)
         self.tab_SFM_detectorImage.installEventFilter(self._detector_fit_filter)
         self.comboBox_2D_renderer.currentIndexChanged.connect(self._update_map_axes_availability)
+        self._detector_drag_timer=QtCore.QTimer(self);self._detector_drag_timer.setSingleShot(True);self._detector_drag_timer.timeout.connect(self._draw_detector_pending)
+        self._detector_last_angle_key=None;self._detector_last_drawn_frame=None
+        self.horizontalSlider_SFM_detectorImage_index.sliderReleased.connect(self._draw_detector_pending)
         self._ui_v142_ready=True;self._update_map_axes_availability()
         self._fit_workspace_minimum()
+
+    def _update_curvature_labels(self):
+        angular=self.comboBox_curvature_convention.currentData()=='angular'
+        self.label_instrument_sampleCurvature.setText('Angular shear (deg/pixel)' if angular else 'Empirical curvature (rad)')
+        # The reference does not affect direct shear, but may be edited for conversion.
+        self.lineEdit_curvature_reference.setEnabled(True)
+        self._curvature_previous_convention=self.comboBox_curvature_convention.currentData()
+        self._update_curvature_advanced_indicator()
+
+    def _update_curvature_advanced_indicator(self,*args):
+        custom=bool(self.lineEdit_curvature_reference.text().strip() or self.lineEdit_curvature_gap.text().strip())
+        self.button_curvature_advanced.setText('Advanced curvature settings'+(' (custom values active)' if custom else ''))
+
+    def _curvature_conversion_reference(self):
+        edit=self.lineEdit_curvature_reference
+        if edit.text().strip():return edit.exactValue()
+        dataset=getattr(self,'dataset',None)
+        if dataset is not None:
+            if dataset.curvature_mode=='individual':
+                if dataset.curvature_reference_step is not None:return dataset.curvature_reference_step
+                return next((step for source in dataset.sources for c in source['channels'].values() if (step:=_reference_angle_step(c['theta'])) is not None),None)
+            # Pool mode applies shear on the native groups, not exported wider bins.
+            for pol,c in dataset.channels.items():
+                theta=c['theta'];groups=_aggregate_groups(theta,_AGGREGATE_GRID_TOL)
+                original=dataset.sources[0]['channels'][pol]['theta']
+                if len(original)>1 and original[1]<original[0]:groups=groups[::-1]
+                step=_reference_angle_step(theta[np.array([g[0] for g in groups],dtype=int)])
+                if step is not None:return step
+            return None
+        return next((step for r in self._sfm_results if (step:=_reference_angle_step(r['theta_raw'])) is not None),None)
+
+    def _curvature_convention_changed(self,*args):
+        mode=self.comboBox_curvature_convention.currentData()
+        previous=self._curvature_previous_convention
+        if mode!=previous and not self._summary_restore_depth:
+            try:
+                edit=self.lineEdit_instrument_sampleCurvature;value=edit.exactValue()
+                ref=self._curvature_conversion_reference()
+                if previous=='radians':_checked_curvature(value)
+                if value and (ref is None or not np.isfinite(ref) or ref==0):raise ValueError('No reference step available.')
+                pair=self._curvature_roundtrip
+                if pair is not None and pair[0]==ref and value==pair[1][previous]:
+                    equivalent=pair[1][mode]
+                else:
+                    equivalent=float(0. if value==0 else ref*np.tan(value) if mode=='angular' else np.arctan(value/ref))
+                    pair=(ref,{previous:value,mode:equivalent})
+                if mode=='radians':_checked_curvature(equivalent)
+                edit.setExactValue(equivalent,6)
+                self._curvature_roundtrip=pair
+            except (ValueError,TypeError):
+                with QtCore.QSignalBlocker(self.comboBox_curvature_convention):self.comboBox_curvature_convention.setCurrentIndex(self.comboBox_curvature_convention.findData(previous))
+                self.statusbar.showMessage('Cannot convert curvature. Check the value and reference step in Advanced curvature settings; set zero if no reference is available.')
+                return
+        self._update_curvature_labels()
+        self._curvature_controls_changed()
+
+    def _curvature_controls_changed(self,*args):
+        self._update_curvature_advanced_indicator()
+        if not self._summary_restore_depth:
+            self.f_SFM_reflectivityPreview_load();self.f_SFM_2Dmap_draw()
 
     def _preview_load_v142(self, *args):
         if getattr(self, '_reduction_busy', False):
@@ -8337,15 +8718,18 @@ class GUI(Ui_MainWindow):
             self.s1hg_list, self.s2hg_list = results[0]['s1'], results[0]['s2']
             self.SFMFileAlreadyAnalized = self.SFM_FILE
             info = _unsupported_edge_trim_recommendation(sorted(all_unsupported), max(r['n'] for r in results))
-            info.update(applied=settings['curvature'] != 0, curvature_rad=settings['curvature'],
+            info.update(applied=_curvature_active(settings), curvature_rad=settings['curvature'], angular_curvature=results[0]['core'].get('angular_curvature'),
                         method='column-wise float64 interpolation, original-exposure rate and full covariance',
-                        geometry='d(x)=(x-x_c)*tan(kappa); corrected(j,x)=raw(j-d(x),x)',
+                        geometry='theta source = theta target - shear*(x-x_c)' if results[0]['core'].get('angular_curvature') is not None else 'd(x)=(x-x_c)*tan(kappa); corrected(j,x)=raw(j-d(x),x)',
                         reference_x=results[0]['core']['reference_x'],
                         boundary_policy='NaN/support masks; primary export excludes incomplete required ROIs unless explicitly enabled',
                         unsupported_cells=sum(int(np.sum(~r['core']['validity'])) for r in results),
                         unsupported_rows=sorted(all_unsupported), windows=[])
             self.SFM_curvature_info = info
             self._sfm_valid = True
+            ref=self._curvature_conversion_reference()
+            self.lineEdit_curvature_reference.setPlaceholderText('Auto (median increment)' if ref is None else f'Auto: {ref:.3f} deg')
+            self.lineEdit_curvature_reference.setToolTip('Signed reference step: '+('unavailable' if ref is None else repr(float(ref))+' deg (full precision)')+'. Optional override; angles are not rounded or resampled.')
             if all_unsupported:
                 self._show_curvature_unsupported_cells_warning(info)
         except Exception as ex:
@@ -8412,20 +8796,22 @@ class AggregationWindow(GUI):
         self._aggregate_reduce_label=self.label_h5Scans.text();self.label_h5Scans.setText('Combined virtual data');self.pushButton_reduceSFM.setText('Reduce combined')
         self._update_q_epsilon();self._set_aggregation_enabled(False)
         self.comboBox_aggregate_curvature=QtWidgets.QComboBox();self.comboBox_aggregate_curvature.addItems(['Pool raw counts, then correct (matching grids)','Correct each scan, then combine valid points'])
-        self.lineEdit_aggregate_reference_step=QtWidgets.QLineEdit();self.lineEdit_aggregate_reference_step.setPlaceholderText('auto: first selected regular scan')
-        form.addRow('Curvature treatment',self.comboBox_aggregate_curvature);form.addRow('Reference theta step (signed deg)',self.lineEdit_aggregate_reference_step)
+        self.lineEdit_aggregate_reference_step=_PrecisionLineEdit();self.lineEdit_aggregate_reference_step.setPlaceholderText('auto: first usable native scan')
+        form.addRow('Curvature treatment',self.comboBox_aggregate_curvature)
+        self.button_aggregate_curvature_advanced,self.panel_aggregate_curvature_advanced=_advanced_curvature_panel(self._aggregate_inputs_content,form,[('Reference theta step (signed deg)',self.lineEdit_aggregate_reference_step)],'Advanced reference step')
         self.label_aggregate_curvature=QtWidgets.QLabel('The shared value is the Curvature entry in Instrument. In individual mode it refers to the reference angle step. Blank file overrides use its angular shear. Nonblank overrides are native values for that file. Only fully supported corrected points are combined. Detector image remains raw. The 2D map and monitor table describe the usable combined targets.');self.label_aggregate_curvature.setWordWrap(True);form.addRow(self.label_aggregate_curvature)
         self.table_aggregate_sources.setColumnCount(6);self.table_aggregate_sources.setHorizontalHeaderLabels(['Use','Raw file','Status','Details','Native override','Applied native value'])
         self.table_aggregate_sources.setColumnWidth(0,40)
         for col in (2,4,5):self.table_aggregate_sources.horizontalHeader().setSectionResizeMode(col,QtWidgets.QHeaderView.ResizeToContents)
         self.table_aggregate_sources.horizontalHeaderItem(4).setToolTip('Optional native curvature override. Blank uses the shared value converted for this scan.')
         self.table_aggregate_sources.setEditTriggers(QtWidgets.QAbstractItemView.DoubleClicked|QtWidgets.QAbstractItemView.EditKeyPressed)
-        self.comboBox_aggregate_curvature.currentIndexChanged.connect(self._curvature_mode_changed);self.lineEdit_aggregate_reference_step.textChanged.connect(self._invalidate_aggregation)
+        self.comboBox_aggregate_curvature.currentIndexChanged.connect(self._curvature_mode_changed);self.lineEdit_aggregate_reference_step.textChanged.connect(self._invalidate_aggregation);self.lineEdit_aggregate_reference_step.editingFinished.connect(lambda:self.lineEdit_aggregate_reference_step.formatExactValue(3))
         self._curvature_mode_changed()
 
     def _curvature_mode_changed(self,*args):
         individual=self.comboBox_aggregate_curvature.currentIndex()==1
         self.lineEdit_aggregate_reference_step.setEnabled(individual)
+        self.button_aggregate_curvature_advanced.setEnabled(individual)
         for col in (4,5):self.table_aggregate_sources.setColumnHidden(col,not individual)
         self.checkBox_export_includePartial.setEnabled(not individual)
         self.checkBox_export_includePartial.setToolTip('Individual mode always excludes incomplete source targets. The provisional setting is used only in the original single-file/raw-pooling modes.')
@@ -8438,7 +8824,7 @@ class AggregationWindow(GUI):
             path=self.table_aggregate_sources.item(row,1).data(QtCore.Qt.UserRole);item=self.table_aggregate_sources.item(row,4)
             if path in paths and item is not None and item.text().strip():overrides[path]=_checked_curvature(item.text())
         text=self.lineEdit_aggregate_reference_step.text().strip()
-        return dict(curvature_mode='individual',curvature_reference_step=None if not text else float(text),curvature_overrides=overrides)
+        return dict(curvature_mode='individual',curvature_reference_step=None if not text else self.lineEdit_aggregate_reference_step.exactValue(),curvature_overrides=overrides)
 
     def _show_curvature_plan(self,plan):
         if self.dataset is None or self.dataset.curvature_mode!='individual':return
@@ -8450,7 +8836,7 @@ class AggregationWindow(GUI):
                     details=plan['sources'][source['sha256']];values=[v['native_curvature'] for v in details.values()];text=format(values[0],'.9g') if all(np.isclose(v,values[0],rtol=0,atol=1e-12) for v in values) else 'By channel (hover)';self.table_aggregate_sources.item(row,5).setText(text);self.table_aggregate_sources.item(row,5).setToolTip(_json.dumps(details,indent=2))
         ref=plan['reference_theta_step_deg'];self.lineEdit_aggregate_reference_step.setToolTip('Resolved reference step: '+str(ref)+' deg. Shared values are converted with tan(k_native)=tan(k_shared)*reference_step/native_step. Native overrides bypass this conversion.')
         if ref is not None and not self.lineEdit_aggregate_reference_step.text().strip():
-            with QtCore.QSignalBlocker(self.lineEdit_aggregate_reference_step):self.lineEdit_aggregate_reference_step.setText(format(ref,'.15g'))
+            self.lineEdit_aggregate_reference_step.setExactValue(ref,3)
 
     def _set_aggregation_enabled(self,enabled):
         for index in range(1,self.tabWidget_SFM.count()):self.tabWidget_SFM.setTabEnabled(index,bool(enabled))
@@ -8504,7 +8890,7 @@ class AggregationWindow(GUI):
               'Compatible raw-file family, instrument, channel set, detector dimensions and required schema.\n'
               'Recorded static optics and wavelength must agree where available. Collimation and theta/2theta tracking must agree within each combined group. Different slit openings are not averaged.\n'
               'Every selected exposure must be recorded and positive. Acquired zero-count frames remain data. Duplicate contents/acquisition identities and changed source files are rejected.\n'
-              'Raw-pooling curvature requires matching regular native grids. Individual mode corrects each regular native scan separately, converts the shared value using signed angle steps, and accepts explicit native file overrides. Incomplete corrected targets are excluded from both signal and denominator. Original interpolation inputs and their covariance remain intact. No extrapolation across native gaps is performed.\n\n'
+              'Raw-pooling curvature requires matching regular native grids. Individual mode corrects each native scan separately in measured angular coordinates, converts radian values using signed reference increments, and accepts explicit native file overrides. Incomplete corrected targets are excluded from both signal and denominator. Original interpolation inputs and their covariance remain intact. No extrapolation across native gaps is performed.\n\n'
               'User confirmation\n'
               'Same physical sample and unchanged state, including temperature, field, humidity, orientation, illumination and history. Actual NR/NSF/PNR apparatus configuration must be confirmed when not reliably recorded. Review unrecorded or varying environment values and the overlap agreement.\n'
               'Document exclusions. Do not combine to conceal physical changes or systematic differences. No automatic scale matching or outlier rejection is used.\n\n'
@@ -8545,7 +8931,7 @@ class AggregationWindow(GUI):
         try:
             dataset=AggregateDataset(paths,self,epsilon,width,mode,self.lineEdit_aggregate_state.text().strip(),selection,**self._curvature_options(paths))
             try:
-                if dataset.curvature_mode=='individual':_individual_curvature_plan(dataset,self._read_reduction_settings(True)['curvature'])
+                if dataset.curvature_mode=='individual':_individual_curvature_plan(dataset,self._read_reduction_settings(True))
             except Exception:dataset.close();raise
             old=self.dataset;self._aggregate_recipe=None;self._aggregate_recorded_settings=None
             self._attach_aggregate_dataset(dataset);self._update_validation_table(dataset.report)
@@ -8769,14 +9155,14 @@ class AggregationWindow(GUI):
                 if isinstance(view.get(key),str):widget.setText(view[key])
             if isinstance(view.get('detector_column_bin'),int):self.comboBox_SFM_2Dmap_lowerNumberOfPointsBy.setCurrentText(str(view['detector_column_bin']))
             if isinstance(view.get('polarization'),str):self.comboBox_SFM_2Dmap_polarisation.setCurrentText(view['polarization'])
-            self.checkBox_2D_rois.setChecked(bool(view.get('show_rois',True)));self.checkBox_SFM_2Dmap_flip.setChecked(bool(view.get('flip',False)))
+            self.checkBox_2D_rois.setChecked(bool(view.get('show_rois',True)));self.checkBox_2D_background_roi.setChecked(bool(view.get('show_map_background_roi',False)));self.checkBox_detector_background_roi.setChecked(bool(view.get('show_detector_background_roi',False)));self.checkBox_SFM_2Dmap_flip.setChecked(bool(view.get('flip',False)))
             if view.get('background_detector_roi') is not None:
                 rectangle=view['background_detector_roi'];_validate_roi(rectangle,new.sources[0]['shape'],'Displayed background ROI')
                 if _rectangles_overlap(first['roi'],rectangle):raise ValueError('Displayed signal/background ROIs overlap in aggregation summary.')
                 if view.get('background_follow_signal_height',True) and rectangle[:2]!=first['roi'][:2]:raise ValueError('Summary links background rows that differ from signal rows.')
                 self._set_background_rectangle(view['background_detector_roi']);self.checkBox_background_follow_signal_y.setChecked(bool(view.get('background_follow_signal_height',True)));self._background_manual=True
             self.lineEdit_aggregate_name.setText(recipe.get('name','combined_scans'));self.lineEdit_aggregate_epsilon.setText(str(new.epsilon));self.checkBox_aggregate_rebin.setChecked(new.bin_width is not None)
-            self.comboBox_aggregate_curvature.setCurrentIndex(1 if new.curvature_mode=='individual' else 0);self.lineEdit_aggregate_reference_step.setText('' if new.curvature_reference_step is None else str(new.curvature_reference_step))
+            self.comboBox_aggregate_curvature.setCurrentIndex(1 if new.curvature_mode=='individual' else 0);self.lineEdit_aggregate_reference_step.setText('') if new.curvature_reference_step is None else self.lineEdit_aggregate_reference_step.setExactValue(new.curvature_reference_step,3)
             if new.bin_width is not None:self.lineEdit_aggregate_bin.setText(str(new.bin_width))
             self.comboBox_aggregate_mode.setCurrentText(new.mode);self.checkBox_aggregate_state.setChecked(True);self.lineEdit_aggregate_state.setText(new.attestation)
             self.lineEdit_saveAt.setText(os.path.join(os.path.dirname(os.path.abspath(summary_file)),'reproduced'))

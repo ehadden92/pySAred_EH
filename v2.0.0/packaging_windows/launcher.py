@@ -83,6 +83,9 @@ def main():
     qt = program.QtWidgets
     qt.QApplication.setStyle('Fusion')
     app = qt.QApplication.instance() or qt.QApplication(sys.argv)
+    if len(sys.argv)==3 and sys.argv[1]=='--curvature-self-test':
+        from packaging_windows.curvature_smoke import run
+        return run(sys.argv[2])
     if sys.argv[1:] == ['--self-test']:
         check_bundle()
         return 0

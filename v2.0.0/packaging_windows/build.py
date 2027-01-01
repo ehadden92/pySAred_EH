@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NAME = 'pySAred_EH'
 OUTPUT = NAME + '_2.0.0_Windows_x64'
 NOTICES = ('LICENSE', 'LICENSE-upstream-MIT.txt', 'NOTICE.md', 'AUTHORS.md',
-           'THIRD_PARTY_NOTICES.txt', 'REBUILD.md', 'RIGHTS_AND_PERMISSIONS.md', 'CITATION.cff', 'SECURITY.md', 'INSTALL.md', 'README.md')
+           'THIRD_PARTY_NOTICES.txt', 'REBUILD.md', 'RIGHTS_AND_PERMISSIONS.md', 'CITATION.cff', 'SECURITY.md', 'INSTALL.md', 'README.md', 'CURVATURE.md')
 
 
 def run(*args, **kwargs):

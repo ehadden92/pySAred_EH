@@ -1,5 +1,9 @@
 # EH 2.0.0 · release candidate
 
+- Simplified curvature controls: deliberate convention selection, six-decimal conversion display with exact stored values, three-decimal reference display, collapsed advanced reference/gap settings, and unchanged angular interpolation.
+
+- Unpublished correction candidate: empirical shear uses measured angular coordinates. Retain the radian convention by default, add direct degrees/pixel input, explicit gap handling, covariance and summary verification. Add an independent background-outline option, longer responsive angle slider, Inferno mesh default and draggable colour limits.
+
 - 29 December 2026. Rebuild QtGui with the two upstream CVE-2026-124632 fixes. The numerical source is unchanged.
 
 - 29 December 2026. Pin the Windows OpenSSL pair and exclude optional ImageMath modules on both platforms. Include the Linux build procedure. The reduction source is unchanged.

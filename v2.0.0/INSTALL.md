@@ -47,3 +47,7 @@ For updates, retain the previous package and results until replay succeeds. Remo
 
 This software is based in part on the work of the FreeType Team. This software is based in part on the work of the Independent JPEG Group. See THIRD_PARTY_NOTICES.txt for full credits.
 
+
+## Curvature correction and display
+
+See [CURVATURE.md](CURVATURE.md) for the input conventions, support policy, replay and interactive colour controls. The default curvature convention is unchanged; switch it deliberately using the selector. Converted curvature values display six decimals without rounding the stored value. The optional reference (three display decimals) and interpolation gap are under Advanced curvature settings. Background ROI visibility is independent of background subtraction.

@@ -2,6 +2,9 @@
 
 ## pySAred_EH v2.0.0
 
+- Corrected distribution: empirical curvature uses measured angles on uniform and nonuniform native grids. The existing radian convention remains the default; optional degrees/pixel input uses the same interpolation.
+- Added optional background ROI overlays, a longer responsive angle cursor, Inferno mesh default, adjustable colour limits, deliberate convention selection and full-precision values behind rounded displays.
+- The versioned source tree includes all manifest-listed synthetic test and build files. Revised repository-level guides accompany the unchanged validated assets.
 - Desktop interface migrated to PySide6. Windows x64 is available as a portable executable.
 - Sample dimensions and illumination controls are grouped by task. Check defaults when starting a new reduction.
 - Combined reductions support per-scan settings. Exports include replay information and covariance data. Earlier summaries remain readable where compatible.

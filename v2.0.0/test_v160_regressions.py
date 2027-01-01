@@ -71,6 +71,7 @@ def test_free_background_detector_rectangle_and_overlap_rejection(window,tmp_pat
     window.lineEdit_SFM_detectorImage_roi_bkgY_bottom.editingFinished.emit()
     assert window._background_detector_roi()==previous
     assert window.lineEdit_SFM_detectorImage_roi_bkgX_left.isEnabled()
+    window.checkBox_detector_background_roi.setChecked(True)
     window.f_SFM_detectorImage_draw()
     box=window.graphicsView_SFM_detectorImage.getView().getViewBox()
     assert len([x for x in box.addedItems if isinstance(x,m.pg.PlotCurveItem)])==2
@@ -84,6 +85,7 @@ def test_full_background_summary_replay_and_single_overlays(window,tmp_path,app,
     window._set_background_rectangle([0,4,28,40])
     block_set(window.checkBox_reductions_subtractBkg,background_active)
     window.f_SFM_roi_update()
+    window.checkBox_detector_background_roi.setChecked(True);window.checkBox_2D_background_roi.setChecked(True)
     window.lineEdit_saveAt.setText(str(tmp_path/'out'));window.f_button_reduceSFM()
     assert window._sfm_valid
     original=window._sfm_results[0];summary=next((tmp_path/'out').glob('*_summary.txt'))
@@ -107,6 +109,7 @@ def test_full_background_summary_replay_and_single_overlays(window,tmp_path,app,
 def test_axes_switch_resets_ranges_and_never_accumulates_rois(window,tmp_path,app,renderer):
     p=make_legacy(tmp_path/'00092.h5');bind(window,p);window.f_SFM_reflectivityPreview_load()
     before=window._sfm_results[0]['y'].copy()
+    window.checkBox_2D_background_roi.setChecked(True)
     window.comboBox_2D_renderer.setCurrentIndex(renderer)
     for repeat in range(3):
         for mode in (['Pixel vs. Point','Alpha_i vs. Alpha_f','Qx vs. Qz']+(['Pixel vs. Theta'] if renderer else [])):
